@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSINT Deck · browser-native OSINT workbench</title>
+<meta name="description" content="OSINT Deck is a static, browser-native OSINT workbench: DNS, certificate transparency, RDAP, ASN, exposure and identity modules with a full tool and API catalogue.">
+<meta name="theme-color" content="#0b0f14">
+<link rel="canonical" href="https://ai-anant.github.io/osint-deck/">
+<link rel="stylesheet" href="css/app.8e98a5cca2.css">
+<!-- Privacy-friendly analytics by Plausible -->
+<script async src="https://plausible.io/js/pa-sjpKwHVg4d1VODUkOil7t.js"></script>
+<script>
+  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+  plausible.init()
+</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="logo">◈</span> OSINT Deck</a>
+  <nav class="topnav" aria-label="Primary">
+    <a href="#scan" data-view="scan">Scanner</a>
+    <a href="#graph" data-view="graph">Graph</a>
+    <a href="#findings" data-view="findings">Findings</a>
+    <a href="#workspaces" data-view="workspaces">Workspaces</a>
+    <a href="sources.html">Sources</a>
+    <a href="tools.html">Tools</a>
+    <a href="apis.html">APIs</a>
+  </nav>
+  <div class="bar-actions">
+    <button id="settingsBtn" title="API keys are stored in this browser only">Keys</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============================ Scanner ============================ -->
+  <section class="view" id="view-scan">
+    <h1>Browser-native OSINT workbench</h1>
+    <p class="lead">Pick a target, choose modules, and the deck calls public APIs straight from this tab. No server, no build step, no data leaves the browser except to the providers named in the findings table. Built from the ideas in DataSploit, SpiderFoot, Maltego, recon-ng, theHarvester, Amass, Sublist3r, subfinder, Photon, Sherlock, Maigret, holehe and Shodan.</p>
+    <p class="note"><strong>Authorised use only.</strong> These modules query public registries, DNS and indexes, the same data anyone could look up by hand. Some requests touch the target's DNS resolvers indirectly through public DoH services. Do not run scans against assets you do not own or have permission to assess. Findings come from third-party data and can be stale or wrong; confirm before acting.</p>
+    <p class="small">Every API used here answered with a permissive <code>Access-Control-Allow-Origin</code> header when tested on 2026-12-16. The <a href="apis.html">API catalogue</a> records what was used, what was rejected for CORS, and what was left out.</p>
+
+    <div class="card">
+      <form class="target-form" id="targetForm" autocomplete="off">
+        <select id="typeSel" aria-label="Entity type">
+          <option value="auto" selected>Auto-detect</option>
+          <option value="domain">Domain</option>
+          <option value="ip">IP address</option>
+          <option value="asn">ASN</option>
+          <option value="email">Email</option>
+          <option value="username">Username</option>
+          <option value="org">Organisation</option>
+        </select>
+        <input id="target" type="text" inputmode="text" spellcheck="false" placeholder="example.com · 8.8.8.8 · AS15169 · user@example.com · username · company name" aria-label="Target">
+        <div class="btn-row row">
+          <button type="button" class="primary" id="runFull">Run full recon</button>
+          <button type="button" id="runSel">Run selected</button>
+        </div>
+      </form>
+      <div class="status-line">
+        <span class="small" id="typeHint">Enter a target to see modules.</span>
+        <span class="spacer"></span>
+        <span class="small" id="statusText">Idle</span>
+        <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Modules</h2>
+        <div class="row">
+          <button class="small" id="selAll" type="button">Select all</button>
+          <button class="small" id="selNone" type="button">Clear</button>
+        </div>
+      </div>
+      <div id="moduleList"><p class="empty">Loading modules…</p></div>
+      <p class="tiny" style="margin:10px 0 0">A full run chains modules: DNS and CT findings feed the IP modules; an email pivots into its domain and mail records. A selected run calls only the ticked modules against the target itself.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Run log</h2>
+        <span class="small">Per-module outcome with timing and errors</span>
+      </div>
+      <ul id="log" aria-live="polite"><li><span class="when">--:--:--</span><span class="mark run">…</span><span class="lname">No run yet</span><span class="detail">Pick a target and press Run full recon</span></li></ul>
+    </div>
+  </section>
+
+  <!-- ============================= Graph ============================= -->
+  <section class="view" id="view-graph">
+    <h2 class="view-title">Entity graph</h2>
+    <p class="lead">A Maltego-shaped view of the current workspace. Nodes are entities, edges are the module that produced them. Click a node for details, drag to pan, scroll to zoom, or pivot a node back into the scanner.</p>
+    <div class="graph-toolbar">
+      <button id="gFit" type="button">Fit</button>
+      <button id="gIn" type="button">Zoom in</button>
+      <button id="gOut" type="button">Zoom out</button>
+      <button id="gRelayout" type="button">Re-layout</button>
+      <span class="spacer"></span>
+      <button id="gExportSvg" type="button">Export SVG</button>
+      <button id="gExportJson" type="button">Export JSON</button>
+    </div>
+    <div class="graph-grid">
+      <div>
+        <div class="graph-wrap">
+          <svg id="graph" role="img" aria-label="Entity relationship graph"></svg>
+        </div>
+        <div class="legend">
+          <span><i style="background:#3ddc97"></i>domain / hostname</span>
+          <span><i style="background:#6aa9ff"></i>IP</span>
+          <span><i style="background:#b48cff"></i>ASN</span>
+          <span><i style="background:#ffb454"></i>email</span>
+          <span><i style="background:#ff7bc2"></i>username</span>
+          <span><i style="background:#7fd3ff"></i>URL</span>
+          <span><i style="background:#e9d28a"></i>organisation</span>
+        </div>
+      </div>
+      <aside class="card" id="nodeDetail"><h2>Node detail</h2><p class="small">Click a node to inspect it.</p></aside>
+    </div>
+  </section>
+
+  <!-- ============================ Findings =========================== -->
+  <section class="view" id="view-findings">
+    <h2 class="view-title">Findings</h2>
+    <p class="lead">Everything collected in the current workspace, with the module and API that produced each row. Meta rows record context (registrar, dates, open ports); typed rows become graph nodes.</p>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <input id="findFilter" type="search" placeholder="Filter value, detail, module…" aria-label="Filter findings" style="flex:1 1 240px">
+        <select id="findType" aria-label="Filter by type"></select>
+        <button id="findExport" type="button">Export JSON</button>
+      </div>
+      <div class="small" id="findCount" style="margin-bottom:8px">0 finding(s)</div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Type</th><th>Value</th><th>Detail</th><th>Module</th><th>Source API</th><th></th></tr></thead>
+          <tbody id="findBody"><tr><td colspan="6" class="empty">No findings yet. Run a scan from the Scanner view.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================== Workspaces ========================== -->
+  <section class="view" id="view-workspaces">
+    <h2 class="view-title">Workspaces</h2>
+    <p class="lead">recon-ng style separation: each workspace has one target, its own findings and its own graph, and everything is saved in this browser's localStorage. Starting a scan against a different target opens a new workspace automatically.</p>
+    <div class="card" id="wsCurrent"></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>All workspaces</h2>
+        <button class="small primary" id="wsNew" type="button">New workspace</button>
+      </div>
+      <div class="workspace-list" id="wsList"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="inner">
+    <span>OSINT Deck · GPL-3.0 · static build, 2026-12-16</span>
+    <span><a href="tools.html">Tool catalogue</a> · <a href="apis.html">API catalogue</a> · keys live in localStorage and are sent only to the provider that needs them</span>
+  </div>
+</footer>
+
+<dialog id="settingsDlg" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">API keys</h2>
+  <p class="small">Optional. Stored in this browser's localStorage only and sent directly to the provider named below. Leave a field empty to use the key-free modules.</p>
+  <div class="field">
+    <label for="shodanKey">Shodan API key <span class="badge key">optional</span></label>
+    <input id="shodanKey" type="password" autocomplete="off" spellcheck="false" placeholder="shodan.io account → API key">
+    <div class="hint">Enables the <code>exposure-shodan</code> module for IP targets. InternetDB already works without a key.</div>
+  </div>
+  <div class="field">
+    <label for="githubToken">GitHub token <span class="badge key">optional</span></label>
+    <input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_… or github_pat_…">
+    <div class="hint">Raises the GitHub API from 60 to 5,000 requests per hour for profile and commit lookups. No scopes needed for public data.</div>
+  </div>
+  <div class="row">
+    <button class="primary" id="settingsSave" type="button">Save</button>
+    <button id="settingsClear" type="button">Clear keys</button>
+    <span class="spacer"></span>
+    <button id="settingsClose" type="button">Close</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/app.f88b6a8966.js"></script>
+</body>
+</html>
