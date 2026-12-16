@@ -626,7 +626,7 @@ addMod({
     ctx.add(out, 'meta', dm ? dm.slice(0, 200) : 'No DMARC record', 'DMARC', 'dmarc');
 
     try {
-      const dr = await API.request('https://www.disify.com/api/email/' + encodeURIComponent(email), { timeout: 15000 });
+      const dr = await API.request('https://disify.com/api/email/' + encodeURIComponent(email), { timeout: 15000 });
       if (dr.ok && dr.data && typeof dr.data.disposable === 'boolean') {
         const dd = dr.data;
         const signals = Array.isArray(dd.signals) && dd.signals.length ? dd.signals.join(', ') : 'none';

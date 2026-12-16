@@ -112,7 +112,7 @@ Result: 825 catalogue entries (370 before this pass, 455 added), 30 used by modu
 
 CORS probes and integrations in this pass (`Origin: https://ai-anant.github.io`):
 
-- Disify `GET https://www.disify.com/api/email/<email>`: 301 on www to apex, final 200 with ACAO *; returns disposable, role, free, confidence and signals -> integrated into `email-validate`.
+- Disify `GET https://disify.com/api/email/<email>` (apex): 200 with ACAO *; returns disposable, role, free, confidence and signals -> integrated into `email-validate`. Pitfall: `www.disify.com` answers a 301 that carries no CORS header; curl -L walks through it, but a browser fetch rejects the redirect, so the module uses the apex host. First live browser test failed for exactly this reason and was fixed.
 - OSV `GET https://api.osv.dev/v1/vulns/<CVE>`: 200, ACAO reflects origin -> integrated into `exposure`.
 - FIRST EPSS `GET https://api.first.org/data/v1/epss?cve=...`: 200, ACAO * -> integrated into `exposure`.
 - Tranco `GET https://tranco-list.eu/api/ranks/domain/<domain>`: 200, ACAO * -> new `domain-rank` module.

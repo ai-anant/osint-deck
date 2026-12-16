@@ -7289,12 +7289,12 @@
    "id": "disify",
    "name": "Disify",
    "provider": "Disify",
-   "endpoint": "https://www.disify.com/api/email/<email>",
+   "endpoint": "https://disify.com/api/email/<email>",
    "category": "Email discovery / enrichment",
    "auth": "none",
-   "free_tier": "Free, no key; www redirects to apex, CORS header on the final 200",
+   "free_tier": "Free, no key; use the apex domain (www answers a 301 without CORS headers and a browser fetch fails on the redirect)",
    "cors": true,
-   "cors_evidence": "HTTP 200 after redirect, access-control-allow-origin: *",
+   "cors_evidence": "HTTP 200, access-control-allow-origin: * on the apex domain; www 301 lacks the header and breaks fetch redirect checks",
    "status": "used",
    "used_in": [
     "email-validate"

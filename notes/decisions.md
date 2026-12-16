@@ -26,3 +26,5 @@ Status values: settled, provisional, open.
 - **Filter catalogues instead of dumping them** (settled). public-apis was filtered to OSINT-relevant sections and keywords, excluding email-sending, social-publishing, uptime and generic utility APIs; APIs.guru cloud-vendor specs were excluded; the two tool-only awesome lists added no API entries.
 - **Add a domain-rank module and enrich existing modules rather than proliferating one-API modules** (settled). Disify went into `email-validate`, OSV/EPSS into `exposure`, IPDatum/VPNDetection into `ip-intel`, ROR/OpenAlex/W System into `org-intel`; Tranco alone needed a new module.
 - **W System free quota is part of the design** (provisional). company and sanctions calls each consume one of 20 free daily calls per IP; if quota becomes a problem, drop the sanctions call or make it a separate module.
+
+- **Probe browser CORS on the final URL, not just with curl -L** (settled). curl followed a 301 from www.disify.com to disify.com, but the redirect response lacked Access-Control-Allow-Origin, so the browser fetch failed. Use the apex host and verify browser fetches, not just curl, for every integration.
