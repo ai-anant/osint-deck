@@ -525,7 +525,8 @@ addMod({
     for (const h of (d.hostnames || [])) ctx.add(out, 'hostname', String(h).toLowerCase(), 'Hostname (InternetDB)', 'hostname');
     if ((d.tags || []).length) ctx.add(out, 'meta', d.tags.join(', '), 'Tags (InternetDB)', 'tags');
     if ((d.cpes || []).length) ctx.add(out, 'meta', d.cpes.slice(0, 12).join(', '), 'CPEs (InternetDB)', 'cpes');
-    const vulns = Object.keys(d.vulns || {});
+    const rawVulns = d.vulns;
+    const vulns = Array.isArray(rawVulns) ? rawVulns.map(String) : Object.keys(rawVulns || {});
     if (vulns.length) {
       ctx.add(out, 'meta', vulns.slice(0, 25).join(', ') + (vulns.length > 25 ? ' and ' + (vulns.length - 25) + ' more' : ''), 'Known CVEs (InternetDB)', 'vulns');
 
