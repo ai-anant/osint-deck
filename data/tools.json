@@ -1,0 +1,392 @@
+{
+  "surveyed_on": "2026-12-16",
+  "entries": [
+    {
+      "id": "datasploit",
+      "name": "DataSploit",
+      "repo": "https://github.com/DataSploit/datasploit",
+      "language": "Python",
+      "license": "GPL-3.0",
+      "stars": 3344,
+      "kind": "framework",
+      "summary": "OSINT framework that runs a set of modules against a domain, email, username or phone number and consolidates the output.",
+      "strengths": [
+        "One target fans out across modules and lands in a single consolidated report",
+        "HTML, JSON and text output per run",
+        "Explicit focus on what a domain leaks: subdomains, domain history, credentials, API keys and tokens"
+      ],
+      "data_sources": [
+        "Public DNS and WHOIS lookups",
+        "Per-module third-party API keys (service-specific config in each module)",
+        "Web and search lookups"
+      ],
+      "adapted": [
+        "Single target input that fans out across modules and produces one findings store (app.js orchestrator)",
+        "JSON export of a run plus a printable catalogue of tools and APIs",
+        "Entity typing (domain, IP, email, username, organisation) to choose the right module set"
+      ],
+      "left_out": [
+        "Phone-number modules and credential/leak lookups: paid providers, PII handling and legal exposure are outside a client-side tool",
+        "Active scans on collected data; a static page cannot open sockets or read cross-origin responses"
+      ]
+    },
+    {
+      "id": "spiderfoot",
+      "name": "SpiderFoot",
+      "repo": "https://github.com/smicallef/spiderfoot",
+      "language": "Python",
+      "license": "MIT",
+      "stars": 25599,
+      "kind": "framework",
+      "summary": "Automation engine for OSINT and attack-surface mapping with more than 200 modules wired in a publisher/subscriber model.",
+      "strengths": [
+        "Modules declare what they consume and emit, so findings feed other modules",
+        "Most modules need no API key; keyed modules name their provider and tier",
+        "REST API, CLI and web UI over the same scan engine",
+        "Modules for subdomains, email and name extraction, breach checks, bucket enumeration and threat intelligence"
+      ],
+      "data_sources": [
+        "Over 200 module integrations; the README names SHODAN, Have I Been Pwned, GreyNoise, AlienVault, SecurityTrails, AbuseIPDB, Abuse.ch, AbstractAPI, AdGuard DNS, Archive.org, BGPView, Censys, Clearbit, Common Crawl, DeHashed, DNSDB and others",
+        "Web scraping, content analysis and passive DNS",
+        "Certificate Transparency and DNS datasets"
+      ],
+      "adapted": [
+        "Module registry with input types, output types, API ids, key requirement and legal note",
+        "Chained orchestration: DNS feeds IP modules; email pivots into its domain; a full run walks the chain",
+        "Findings store with provenance (module + API) per row",
+        "Entity/relationship graph"
+      ],
+      "left_out": [
+        "Port scanning, banner grabbing, TLS inspection and brute-force modules: no raw sockets from a browser",
+        "Keyed integrations whose APIs reject browser calls (CORS) or need a relay"
+      ]
+    },
+    {
+      "id": "maltego",
+      "name": "Maltego",
+      "repo": "https://www.maltego.com/",
+      "language": "Java (desktop client)",
+      "license": "Proprietary (free Community Edition)",
+      "stars": null,
+      "kind": "graph",
+      "summary": "Commercial link-analysis desktop that models an investigation as entities and relationship edges and expands them through transforms.",
+      "strengths": [
+        "Entity types with typed edges, so the graph itself carries the case model",
+        "Transforms run on a server or desktop client and can call any data provider",
+        "Transform Hub bundles partner data (DNS, WHOIS, breach, device search, social)",
+        "Manual graphs are readable, presentable and mergeable"
+      ],
+      "data_sources": [
+        "Transform Hub partner integrations such as DNS, WHOIS, certificate, breach, device-search and social sources",
+        "Custom transforms written against local data or any HTTP API"
+      ],
+      "adapted": [
+        "Typed entity graph (domain, hostname, IP, ASN, email, username, URL, org, meta) drawn in SVG",
+        "Every finding adds a node and a labelled edge to the target; nodes are clickable for detail",
+        "Graph export as JSON and SVG, plus manual re-layout"
+      ],
+      "left_out": [
+        "Transforms as a server-side plugin runtime and the Transform Hub",
+        "Collaboration, team servers and paid data providers"
+      ]
+    },
+    {
+      "id": "recon-ng",
+      "name": "recon-ng",
+      "repo": "https://github.com/lanmaster53/recon-ng",
+      "language": "Python",
+      "license": "GPL-3.0",
+      "stars": 6116,
+      "kind": "framework",
+      "summary": "Modular recon framework with a marketplace, workspaces and spooling, built around a short command language.",
+      "strengths": [
+        "Workspaces keep separate engagements apart and persist results",
+        "Marketplace installs community modules that wrap public sources and APIs",
+        "Spooling records every command and output; reporting exports the database",
+        "Same interface across domain, company, person and credential modules"
+      ],
+      "data_sources": [
+        "Community marketplace modules, many of which wrap public sites and APIs",
+        "Keyed providers configured through the keys module"
+      ],
+      "adapted": [
+        "Named workspaces stored in the browser; switch, rename, delete, export JSON",
+        "Findings table as the workspace database, with type, value, module and source columns",
+        "Module picker that only offers modules applicable to the target type"
+      ],
+      "left_out": [
+        "Marketplace and arbitrary module code: a static page should not run third-party scripts from a registry",
+        "Modules that need sockets, keys or paid providers"
+      ]
+    },
+    {
+      "id": "theharvester",
+      "name": "theHarvester",
+      "repo": "https://github.com/laramies/theHarvester",
+      "language": "Python",
+      "license": "GPL-2.0",
+      "stars": 18661,
+      "kind": "scanner",
+      "summary": "Passive-first harvester for emails, subdomains, IPs, ASNs, URLs, people and breach names, with 69 discovery sources in the current README.",
+      "strengths": [
+        "Passive sources (P0) are separated from DNS (P1) and direct (P2) activity",
+        "Every finding carries its source, and a failed source does not erase other results",
+        "Capability selectors (subdomains, emails, ips, asns, urls, people, breaches)",
+        "JSONL output with a summary line and per-finding provenance"
+      ],
+      "data_sources": [
+        "Certificate Transparency: crtsh, certspotter, shodanct, crt-name",
+        "Archives and crawlers: commoncrawl, waybackarchive, arquivo",
+        "Search and scraping: baidu, duckduckgo, yahoo, mojeek, brave",
+        "Code: github-code, gitlab, sourcegraph, apis-guru",
+        "Keyed providers: censys, fofa, hunter, intelx, securityTrails, shodan, virustotal, zoomeye, dehashed, leakix, netlas and more",
+        "Free threat intelligence: otx, hudsonrock, shodanInternetDB, rapiddns, subdomaincenter"
+      ],
+      "adapted": [
+        "Passive-first default: CT logs, DoH and availability API before anything touching the target",
+        "Per-finding source provenance (module + provider) shown in the findings table",
+        "Certificate Transparency and no-key providers: crt.sh, Cert Spotter and Shodan InternetDB",
+        "Email target pivots into its domain's DNS, certificate and registration data"
+      ],
+      "left_out": [
+        "Search-engine scraping and 50+ keyed providers",
+        "Providers whose API sends no CORS header (OTX, URLScan, HackerTarget, RapidDNS, Common Crawl)"
+      ]
+    },
+    {
+      "id": "amass",
+      "name": "OWASP Amass",
+      "repo": "https://github.com/owasp-amass/amass",
+      "language": "Go",
+      "license": "NOASSERTION on the GitHub API (see repo for current terms)",
+      "stars": 15644,
+      "kind": "scanner",
+      "summary": "Attack-surface mapping and asset discovery that combines passive APIs, certificates, DNS techniques, scraping and WHOIS.",
+      "strengths": [
+        "Wide source catalogue grouped by technique: APIs, certificates, DNS, routing, scraping, web archives, WHOIS",
+        "DNS techniques include brute forcing, reverse DNS sweeping, NSEC zone walking, zone transfers and permutations",
+        "Tracks the source of each asset and supports local databases"
+      ],
+      "data_sources": [
+        "Certificates: Censys, CertCentral, CertSpotter, crt.sh, Digitorus, FacebookCT, optional active pulls",
+        "Routing: ASNLookup, BGPTools, BGPView, BigDataCloud, IPdata, IPinfo, RADb, Robtex, ShadowServer, TeamCymru",
+        "Web archives: Arquivo, Common Crawl, HAW, PublicWWW, UK Web Archive, Wayback",
+        "WHOIS: AlienVault, AskDNS, DNSlytics, ONYPHE, SecurityTrails, SpyOnWeb, WhoisXML API",
+        "APIs: 360PassiveDNS, Ahrefs, AnubisDB, BeVigil, BinaryEdge, BufferOver, BuiltWith, C99, Chaos, CIRCL, DNSDB, DNSRepo, Deepinfo, Detectify, FOFA, FullHunt, GitHub, GitLab, GrepApp, GreyNoise, HackerTarget, Hunter, IntelX, LeakIX, Maltiverse, Mnemonic, Netlas, Pastebin, PassiveTotal, PentestTools, Pulsedive, Quake, SOCRadar, Searchcode, Shodan, Spamhaus, Sublist3rAPI, SubdomainCenter, ThreatBook, ThreatMiner, URLScan, VirusTotal, Yandex, ZETAlytics, ZoomEye"
+      ],
+      "adapted": [
+        "Source categories as a mental model for the catalogue (certificates, DNS, routing, archives, WHOIS)",
+        "Certificate Transparency plus DNS brute force as the two subdomain modules",
+        "Routing pivot via RIPEstat when an IP or ASN is found"
+      ],
+      "left_out": [
+        "Active DNS techniques (zone transfers, NSEC walking, reverse DNS sweeps) and permutation guessing",
+        "The 100+ keyed APIs and scraping sources"
+      ]
+    },
+    {
+      "id": "sublist3r",
+      "name": "Sublist3r",
+      "repo": "https://github.com/aboul3la/Sublist3r",
+      "language": "Python",
+      "license": "GPL-2.0",
+      "stars": 11102,
+      "kind": "scanner",
+      "summary": "Fast subdomain enumeration that merges search-engine results, certificate logs, Netcraft and passive DNS sources.",
+      "strengths": [
+        "Merges many free sources and deduplicates",
+        "Optional brute force through a wordlist",
+        "Simple, well-understood output"
+      ],
+      "data_sources": [
+        "Search engines (Baidu, Yahoo, Google, Bing)",
+        "Netcraft, VirusTotal, ThreatCrowd, DNSDumpster, SSL Labs, PassiveDNS",
+        "Wordlist brute force"
+      ],
+      "adapted": [
+        "Certificate log aggregation with deduplication (subdomains-ct)",
+        "Wordlist brute force over DNS-over-HTTPS (subdomains-brute)",
+        "Hostnames resolved to IPs so they can feed the IP modules"
+      ],
+      "left_out": [
+        "Search-engine scraping and sources without CORS"
+      ]
+    },
+    {
+      "id": "subfinder",
+      "name": "subfinder",
+      "repo": "https://github.com/projectdiscovery/subfinder",
+      "language": "Go",
+      "license": "MIT",
+      "stars": 15001,
+      "kind": "scanner",
+      "summary": "Passive subdomain enumeration that queries a large list of passive sources through a provider configuration file.",
+      "strengths": [
+        "Many passive providers with source attribution",
+        "Fast and quiet (no packets to the target)",
+        "Provider config and JSON output for pipelines"
+      ],
+      "data_sources": [
+        "Passive providers configured in provider-config.yaml (certificate logs, passive DNS, search indexes, threat intel; many need keys)"
+      ],
+      "adapted": [
+        "Multi-source CT aggregation and deduplication",
+        "Quiet passive default with source names attached"
+      ],
+      "left_out": [
+        "Provider SDK integrations; they need keys and server-side network access"
+      ]
+    },
+    {
+      "id": "httpx",
+      "name": "httpx",
+      "repo": "https://github.com/projectdiscovery/httpx",
+      "language": "Go",
+      "license": "MIT",
+      "stars": 10753,
+      "kind": "probe",
+      "summary": "HTTP toolkit for probing hosts: status codes, titles, TLS, technology fingerprints, CDN and favicon hashes.",
+      "strengths": [
+        "Fast, concurrent probing with rich per-host output",
+        "Technology and TLS analysis",
+        "Pipeline-friendly JSONL"
+      ],
+      "data_sources": [
+        "Direct HTTP and TLS connections to the target hosts"
+      ],
+      "adapted": [
+        "Nothing live. Catalogued only: a browser cannot read responses from arbitrary origins (CORS), so live probing would need a relay."
+      ],
+      "left_out": [
+        "All HTTP probes, TLS inspection and screenshots"
+      ]
+    },
+    {
+      "id": "photon",
+      "name": "Photon",
+      "repo": "https://github.com/s0md3v/Photon",
+      "language": "Python",
+      "license": "GPL-3.0",
+      "stars": 13484,
+      "kind": "crawler",
+      "summary": "Fast OSINT crawler that extracts URLs, emails, secrets, API endpoints, JavaScript files and DNS data from a target site.",
+      "strengths": [
+        "Extracts keys, hashes, endpoints and emails while crawling",
+        "Optional DNS dump via dnsdumpster and export as JSON",
+        "Finds secret keys and subdomains in page and script content"
+      ],
+      "data_sources": [
+        "The target website's pages and JavaScript files",
+        "Optional DNSDumpster dump"
+      ],
+      "adapted": [
+        "The pivot idea: a domain leads to linked identifiers, which become new findings and graph nodes",
+        "Only through CORS-permitted APIs; no page fetching"
+      ],
+      "left_out": [
+        "Crawling arbitrary sites, script analysis and secret extraction (CORS, and handling found secrets safely is its own problem)"
+      ]
+    },
+    {
+      "id": "sherlock",
+      "name": "Sherlock",
+      "repo": "https://github.com/sherlock-project/sherlock",
+      "language": "Python",
+      "license": "MIT",
+      "stars": 123162,
+      "kind": "username",
+      "summary": "Checks a username across 400+ social networks by requesting profile URLs and looking for the site's exists/not-found markers.",
+      "strengths": [
+        "Huge site list and a clear username-only workflow",
+        "Per-site existence checks with optional Tor/proxy support",
+        "CSV/JSON export"
+      ],
+      "data_sources": [
+        "Direct requests to each site's profile URL"
+      ],
+      "adapted": [
+        "Username module checks services that expose CORS-readable APIs: GitHub, Keybase, Hacker News, npm, mastodon.social",
+        "A curated list of profile URLs opened manually in a new tab, clearly labelled as unchecked link-outs rather than hits"
+      ],
+      "left_out": [
+        "Direct probing of 400+ sites: browser requests to those origins are blocked from reading the response and would produce silent false negatives"
+      ]
+    },
+    {
+      "id": "maigret",
+      "name": "Maigret",
+      "repo": "https://github.com/soxoj/maigret",
+      "language": "Python",
+      "license": "MIT",
+      "stars": 42015,
+      "kind": "username",
+      "summary": "Username dossier tool covering 10,000+ sites (500 highest-ranked by default) and extracting profile details and links to other accounts.",
+      "strengths": [
+        "Very large site database with tags for category and country",
+        "Extracts profile metadata and links to other accounts",
+        "Graph web interface and multi-format reports",
+        "Optional AI summary over the raw findings"
+      ],
+      "data_sources": [
+        "Direct requests to profile pages and site APIs",
+        "Optional Tor/I2P support for onion and I2P sites"
+      ],
+      "adapted": [
+        "Link-out approach for sites that cannot be fetched cross-origin",
+        "Graph idea: username findings become nodes attached to the central target"
+      ],
+      "left_out": [
+        "Site database probing, Tor/I2P, AI summary"
+      ]
+    },
+    {
+      "id": "holehe",
+      "name": "holehe",
+      "repo": "https://github.com/megadose/holehe",
+      "language": "Python",
+      "license": "GPL-3.0",
+      "stars": 16044,
+      "kind": "email",
+      "summary": "Checks whether an email is registered on 120+ sites through the forgotten-password flow without alerting the address owner.",
+      "strengths": [
+        "Email-to-accounts pivot",
+        "Checks done via password reset endpoints, which do not notify the target",
+        "Simple CLI and Python API"
+      ],
+      "data_sources": [
+        "Direct requests to sites' password-reset endpoints"
+      ],
+      "adapted": [
+        "Catalogued only. The email module validates syntax and MX via DoH and searches GitHub commit metadata; it does not probe sites for account existence."
+      ],
+      "left_out": [
+        "Password-reset probing: cross-origin requests cannot be read from the browser, and automated account-existence checks against third-party sites are a legal and ethical line not needed for this tool"
+      ]
+    },
+    {
+      "id": "shodan",
+      "name": "Shodan",
+      "repo": "https://www.shodan.io/",
+      "language": "Platform and CLI (proprietary)",
+      "license": "Commercial service with a free tier",
+      "stars": null,
+      "kind": "platform",
+      "summary": "Search engine for internet-connected devices with host lookups, DNS data, and a free InternetDB endpoint for ports, hostnames, tags and CPEs.",
+      "strengths": [
+        "Banner and service data for any public IP",
+        "InternetDB gives a useful no-key subset per IP",
+        "Host, DNS, domain and search APIs"
+      ],
+      "data_sources": [
+        "Shodan's own internet-wide scan dataset"
+      ],
+      "adapted": [
+        "Shodan InternetDB module: open ports, hostnames, tags, CPEs and CVE list per IP, no key",
+        "Optional Shodan Host API module with a user-supplied key stored in localStorage"
+      ],
+      "left_out": [
+        "Search queries, scan requests and streaming; paid tiers"
+      ]
+    }
+  ]
+}

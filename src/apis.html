@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API catalogue · OSINT Deck</title>
+<meta name="description" content="Full rundown of every OSINT API surveyed for OSINT Deck: authentication, browser CORS result, whether a shipped module uses it, and why the rest were left out.">
+<meta name="theme-color" content="#0b0f14">
+<link rel="canonical" href="https://ai-anant.github.io/osint-deck/apis.html">
+<link rel="stylesheet" href="{{CSS}}">
+<!-- Privacy-friendly analytics by Plausible -->
+<script async src="https://plausible.io/js/pa-sjpKwHVg4d1VODUkOil7t.js"></script>
+<script>
+  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+  plausible.init()
+</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="logo">◈</span> OSINT Deck</a>
+  <nav class="topnav" aria-label="Primary">
+    <a href="index.html#scan">Scanner</a>
+    <a href="index.html#graph">Graph</a>
+    <a href="index.html#findings">Findings</a>
+    <a href="index.html#workspaces">Workspaces</a>
+    <a href="tools.html">Tools</a>
+    <a href="apis.html" class="active">APIs</a>
+  </nav>
+</header>
+
+<main>
+  <h1>API catalogue</h1>
+  <p class="lead">Every API surveyed for OSINT Deck, with the browser test result and whether a shipped module calls it. A static GitHub Pages site can only read a response when the provider sends a permissive <code>Access-Control-Allow-Origin</code> header, so each candidate was probed on 2026-12-16 with <code>Origin: https://ai-anant.github.io</code> before it was wired in. "Used" means a module calls it and it was exercised live. "Not used" entries say why, so a later round does not re-litigate them.</p>
+  {{API_STATS}}
+  <nav class="anchor-nav" aria-label="Sections">
+    <a href="#used">Used by shipped modules ({{USED_COUNT}})</a>
+    <a href="#probed">Probed, not used ({{PROBED_UNUSED_COUNT}})</a>
+    <a href="#upstream">Upstream sources, not probed ({{UPSTREAM_COUNT}})</a>
+  </nav>
+
+  <section class="api-section" id="used">
+    <h2>Used by shipped modules</h2>
+    <p class="small">These carried a CORS header and are called live. Entries marked <span class="status-used-key">used-key</span> need a user-supplied key stored in localStorage; everything else works with no key.</p>
+    {{API_USED}}
+  </section>
+
+  <section class="api-section" id="probed">
+    <h2>Probed, not used</h2>
+    <p class="small">Each row was tested from the same origin and rejected. The evidence column records the HTTP status and the header result, so the reason is checkable rather than a matter of opinion.</p>
+    {{API_PROBED}}
+  </section>
+
+  <section class="api-section" id="upstream">
+    <h2>Upstream sources, not probed</h2>
+    <p class="small">Sources named by theHarvester, Amass, SpiderFoot or subfinder that were catalogued from their documentation. Most need a key or a paid plan and a server-side call; none is wired into a module.</p>
+    {{API_UPSTREAM}}
+  </section>
+
+  <p class="note" style="margin-top:22px">Raw data for this page lives in <code>data/apis.json</code> in the repository, next to <code>data/tools.json</code>. The <a href="tools.html">tool catalogue</a> explains which tool inspired each module.</p>
+</main>
+
+<footer>
+  <div class="inner">
+    <span>OSINT Deck · GPL-3.0 · static build, {{BUILD}}</span>
+    <span><a href="index.html">Open the workbench</a> · <a href="tools.html">Tool catalogue</a></span>
+  </div>
+</footer>
+</body>
+</html>

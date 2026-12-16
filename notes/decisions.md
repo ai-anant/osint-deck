@@ -1,0 +1,17 @@
+# Decision log
+
+Status values: settled, provisional, open.
+
+- **Static site on GitHub Pages, no backend** (settled). The brief asked for a browser-based HTML/JS/CSS project. A Pages build cannot open sockets, so active techniques (port scans, banner and TLS grabbing, zone transfers) and crawling arbitrary pages are out of scope; the catalogue records the omission per tool.
+- **No CORS relay or proxy** (settled). A relay would turn a pure browser tool into one that depends on someone else's host and would blur the API-usage audit. Providers without a CORS header are listed as not used with the probe evidence.
+- **Optional bring-your-own keys only where CORS permits** (settled). Shodan Host API passed CORS and is shipped as an optional module; GitHub token is optional for rate limits. Everything else runs key-free. Keys live in `localStorage` and go only to the provider.
+- **No breach, credential leak or account-existence modules** (settled). Password-reset probing (holehe) and paid breach search (DeHashed, LeakIX, IntelX) are left out for legal and ethical reasons; HIBP account API also failed the CORS probe.
+- **Single target per workspace** (settled). Starting a run against a different target auto-creates a new workspace, which keeps the graph and findings readable and matches recon-ng's workspace model.
+- **Chained full run** (settled). Domain runs carry DNS and CT findings into ipinfo, RIPEstat and InternetDB for up to four IPs; email runs pivot into the domain first. Selected runs stay literal to the ticked modules.
+- **Catalogue pages generated from JSON at build time** (settled). `data/tools.json` and `data/apis.json` are the source of truth; `tools/build.py` renders `tools.html` and `apis.html` and fails if a status contradicts CORS or a module id is unknown.
+- **Branch publish to `gh-pages`, no Actions workflow** (settled). The token has `repo` but not `workflow` scope; the orphan branch deploy is the documented fallback.
+- **GPL-3.0** (settled, per the account's standing preference for tools). Full licence text committed.
+- **Plausible analytics on every page** (settled, standing preference for `ai-anant` sites). Snippet is in all three templates.
+- **Content-hashed CSS and JS** (settled). `tools/build.py` names bundles from a SHA-256 prefix so a deploy cannot be served with a stale asset from cache.
+- **Graph layout is recomputed on node changes** (provisional). Simple force simulation is fine up to a few hundred nodes; if a scan with several hundred CT hostnames feels slow, cap graph nodes and keep the rest in the table.
+- **`subdomains-brute` runs in the full chain** (provisional). 96 DoH lookups at concurrency 10 is quick and cheap; drop it if DoH rate limits appear in real use.

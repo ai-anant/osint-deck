@@ -1,0 +1,102 @@
+# OSINT Deck
+
+A static, browser-native OSINT workbench: **https://ai-anant.github.io/osint-deck/**
+
+OSINT Deck takes a domain, IP, ASN, email, username or organisation name and runs selected OSINT modules straight from the browser tab. It borrows its shape from DataSploit, SpiderFoot, Maltego, recon-ng, theHarvester, Amass, Sublist3r, subfinder, Photon, Sherlock, Maigret, holehe and Shodan, then drops the parts a static page cannot honestly do.
+
+The site has no server. Every request goes from the tab to a public API, which is why the API catalogue matters as much as the module list: if a provider does not send a permissive `Access-Control-Allow-Origin` header, the browser cannot read the response and the integration is not shipped.
+
+## What it does
+
+| View | What it is for |
+| --- | --- |
+| Scanner | Enter a target, pick modules (or run the full chain), watch a per-module run log with timings and errors |
+| Graph | Maltego-style entity graph drawn in SVG: nodes are entities, edges are the module that produced them; click, pivot, export SVG or JSON |
+| Findings | Every finding in the workspace with type, value, detail, module and source API; filter, pivot, export JSON |
+| Workspaces | recon-ng-style named workspaces saved in `localStorage`; switch, rename, delete, export |
+| Tools | Catalogue of the 14 tools surveyed: capabilities, data sources, what was adapted, what was left out |
+| APIs | Full rundown of all 69 APIs: auth, CORS probe result, whether a shipped module uses it, and reasons for the rest |
+
+### Modules
+
+| Module | Entity | Collects | APIs |
+| --- | --- | --- | --- |
+| `dns` | domain | A, AAAA, NS, MX, TXT, SOA, CNAME, CAA, DMARC; CNAME takeover heuristic | Google DoH, Cloudflare DoH |
+| `subdomains-ct` | domain | Hostnames and issuers from Certificate Transparency | crt.sh, Cert Spotter |
+| `subdomains-brute` | domain | 96 common labels resolved over DoH | Google DoH, Cloudflare DoH |
+| `whois` | domain, IP | RDAP registration: registrar, events, statuses, nameservers, network range | RDAP.org |
+| `archive` | domain | Closest Wayback snapshot, plus manual CDX link | Wayback Availability |
+| `ip-intel` | IP | Geolocation, hostname, ASN and organisation | ipinfo.io |
+| `asn` | IP, ASN | Origin AS, holder, prefix, BGP neighbour counts, registry whois | RIPEstat |
+| `exposure` | IP | Open ports, hostnames, tags, CPEs, CVEs | Shodan InternetDB |
+| `exposure-shodan` | IP | Full host data (optional key) | Shodan Host API |
+| `email-validate` | email | Syntax, MX, A record, SPF, DMARC | Google DoH, Cloudflare DoH |
+| `email-github` | email | Public commits authored with the email, repos, GitHub accounts | GitHub REST |
+| `username-profiles` | username | Profiles on GitHub, Keybase, Hacker News, npm, mastodon.social | GitHub, Keybase, HN, npm, Mastodon |
+| `username-links` | username | 33 manual profile links, clearly marked as unchecked | none |
+| `org-intel` | org | Wikipedia, Wikidata, Hacker News, Nominatim, GitHub org/user | Wikipedia, Wikidata, HN Algolia, Nominatim, GitHub |
+
+A full run chains the modules: DNS and CT findings feed the IP modules (up to four IPs), and an email pivots into its domain plus mail records. A selected run calls only the ticked modules against the target itself.
+
+## What a browser cannot do
+
+A static page cannot open TCP connections, read responses from origins that do not permit CORS, or set request headers that trigger preflights nobody allows. That rules out active DNS zone transfers and NSEC walking, port scanning, banner and TLS grabbing, page crawling, secret extraction from scripts, password-reset account-existence probes, and every provider whose API lacks a CORS header or requires a server-side key exchange. Those exclusions are recorded per tool and per API rather than hidden behind a demo mode.
+
+## API and tool catalogues
+
+The catalogues are first-class data, not prose:
+
+- `data/apis.json` has 69 entries, each with provider, endpoint, auth model, free tier, CORS result from the 2026-12-16 probe, status and the modules that use it. 19 are used by shipped modules (18 key-free, 1 optional key), 50 are catalogued as not used (26 probed and rejected, 24 upstream sources from theHarvester/Amass/SpiderFoot/subfinder that were not probed).
+- `data/tools.json` has 14 tool entries with language, licence, stars as of 2026-12-16, strengths, data sources, what was adapted and what was left out.
+- `tools/build.py` validates both files on every build: status and CORS must agree, `used_in` must reference a real module id, and every API id named by a module must exist in the catalogue.
+
+The rendered pages are `tools.html` and `apis.html`, generated from the same JSON so the page and the data cannot drift.
+
+## Repository layout
+
+```
+data/               catalogues (tools.json, apis.json)
+notes/              research notes and the decision log
+src/index.html      app shell template
+src/tools.html      tool catalogue template
+src/apis.html       API catalogue template
+src/css/style.css   styles
+src/js/10-api.js    fetch helpers, DoH with fallback, settings
+src/js/20-modules.js module registry and module implementations
+src/js/30-graph.js  SVG force-directed graph
+src/js/40-app.js    workspaces, runner, tables, settings, wiring
+tools/build.py      build into dist/ with hashed assets and validation
+dist/               build output (gitignored; published to gh-pages)
+```
+
+## Build and run locally
+
+```bash
+python3 tools/build.py
+python3 -m http.server 8080 -d dist
+```
+
+`tools/build.py` embeds the JSON into the JS bundle, content-hashes CSS and JS, renders both catalogue pages and fails on unfilled placeholders or broken data references.
+
+## Deploy
+
+Branch publish: the built `dist/` directory is pushed to the `gh-pages` branch as an orphan commit, and GitHub Pages serves that branch. There is no Actions workflow because the publishing token does not carry the `workflow` scope. `.nojekyll` is included so GitHub does not run Jekyll over the output.
+
+## Adding a module or an API
+
+1. Add the API to `data/apis.json` with its probe evidence. If it has no CORS header, record that and leave it `not-used`.
+2. Implement the module in `src/js/20-modules.js` and register it before the build.
+3. Reference the API id in the module's `apis` list.
+4. Run `python3 tools/build.py`; validation catches uncatalogued API ids or inconsistent statuses.
+
+## Limits and responsible use
+
+- Use it only on assets you own or have written permission to assess.
+- Findings come from public third-party data and can be stale, incomplete or wrong. Treat them as leads, not facts.
+- Free APIs are rate limited and occasionally flaky (crt.sh answers 502 under load, which is why the module retries and falls back to Cert Spotter).
+- API keys entered in Settings stay in `localStorage` and are sent only to that provider. There is no backend to leak them.
+- The tool deliberately omits breach-search, credential-leak and account-existence probing modules.
+
+## Licence
+
+GPL-3.0. See `LICENSE`.
