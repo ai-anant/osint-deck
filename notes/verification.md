@@ -37,3 +37,19 @@ Catalogue pages:
 - `gh-pages`: orphan branch with built `dist/` and `.nojekyll`; Pages source is this branch (`build_type: legacy`).
 - Repo settings: homepage set to the Pages URL, wiki off, topics set, GPL-3.0 detected from the licence file.
 - Collaborator invitation sent to `anantshri` with push permission; invitation pending at the time of writing.
+
+## Second pass verification (exhaustive source reconciliation)
+
+Build: JS bundle `app.31a382b6f8.js`, stylesheet `app.8e98a5cca2.css`. `check_site.py` crawled 4 pages: 0 broken internal links, 0 orphans, 0 duplicate titles, 0 h1 errors.
+
+Data gates: 370 unique API ids and names, no duplicate ids, no collision; 702 source rows across 14 tools; 602 rows mapped to a catalogue entry (353 distinct entries referenced); every `api_id` in `data/sources.json` resolves in `data/apis.json`; every module `apis` id resolves in the catalogue.
+
+Live checks:
+
+- `sources.html`: 702 table rows, 14 tool sections, 14 anchor links all resolve, 602 links into `apis.html#api-*` all resolve, stats read "702 source rows across 14 tools", "602 rows mapped to a catalogue entry", "353 catalogue entries referenced", "370 API catalogue entries in total"; no horizontal overflow at 1280px or 390px.
+- `apis.html`: 370 rows, sections 21 used / 26 probed and rejected / 323 upstream (258 technical + 65 Maltego Hub apps), anchors resolve, 370 `id="api-*"` anchors present, no overflow at 1280px or 390px.
+- `tools.html`: 14 cards, 14 source-count links pointing at existing `sources.html#tool-*` anchors.
+- Nav includes Sources on all pages; mobile check at 390px shows no overflow on index, sources, apis or tools.
+- Username `sytses` (after clearing localStorage): 39 findings; GitLab profile `https://gitlab.com/sytses` and "GitLab user: sytses" (Sid Sijbrandij) present, alongside GitHub; summary reads "2 of 6 API-checked services reported a profile (GitHub, GitLab)". 0 page errors.
+- Domain `iana.org`: 165 findings, 73 nodes, 49 s, 0 failed modules. Subdomain module reported "37 unique hostname(s) across CT logs and AnubisDB", 33 findings tagged AnubisDB; crt.sh returned a network/CORS error on this run and the module fell back to Cert Spotter plus AnubisDB as designed. 0 page errors.
+- Module picker shows the updated description "Hostnames from CT logs via crt.sh and Cert Spotter plus passive DNS from AnubisDB. All key-free and CORS-enabled."
