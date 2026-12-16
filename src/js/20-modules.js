@@ -237,6 +237,10 @@ addMod({
   run: async function (ctx) {
     const target = ctx.target;
     const out = [];
+    if (ctx.type === 'ip' && target.indexOf(':') !== -1) {
+      ctx.add(out, 'meta', 'RDAP.org answered HTTP 400 for IPv6 lookups during testing; registration details skipped', 'IPv6 note', 'rdap');
+      return out;
+    }
     const path = ctx.type === 'ip' ? 'ip' : 'domain';
     const r = await API.json('https://rdap.org/' + path + '/' + encodeURIComponent(target), { timeout: 20000 });
     const d = r.data || {};
@@ -524,7 +528,7 @@ addMod({
     if (!r.ok || !r.data) throw new Error('GitHub search HTTP ' + r.status);
     const total = r.data.total_count || 0;
     const items = r.data.items || [];
-    ctx.add(out, 'meta', total + ' public commit(s) authored with this email', 'GitHub commit search', 'github');
+    ctx.add(out, 'meta', total + ' public commit hit(s) reported by GitHub search (mirrors can inflate the count)', 'GitHub commit search', 'github');
 
     const seen = new Set();
     for (const it of items.slice(0, 8)) {
@@ -749,7 +753,7 @@ addMod({
       const r = await API.request('https://nominatim.openstreetmap.org/search?q=' + qEnc + '&format=json&limit=1', { timeout: 15000 });
       if (r.ok && r.data && r.data.length) {
         const p = r.data[0];
-        ctx.add(out, 'meta', String(p.display_name || '').slice(0, 200) + ' (' + p.lat + ', ' + p.lon + ')', 'Location (Nominatim)', 'nominatim');
+        ctx.add(out, 'meta', String(p.display_name || '').slice(0, 200) + ' (' + p.lat + ', ' + p.lon + ')', 'First Nominatim place match (keyword match, relevance unverified)', 'nominatim');
       }
     }));
     tasks.push(safe(async function () {

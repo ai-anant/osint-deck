@@ -133,9 +133,10 @@ function ensureTargetNode() {
 
 function graphAddFinding(f) {
   if (GRAPH_TYPES.indexOf(f.t) === -1) return;
-  const id = f.t + ':' + f.v;
+  let id = f.t + ':' + f.v;
+  if (f.t === 'hostname' && WS.type === 'domain' && f.v === WS.target) id = 'domain:' + f.v;
   if (!WS.nodes.some(function (n) { return n.id === id; })) {
-    WS.nodes.push({ id: id, t: f.t, v: f.v, root: false });
+    WS.nodes.push({ id: id, t: f.t === 'hostname' && id.indexOf('domain:') === 0 ? 'domain' : f.t, v: f.v, root: false });
   }
   if (!WS.target) return;
   const rootId = WS.type + ':' + WS.target;
@@ -373,7 +374,8 @@ function uniqueIPs() {
   const out = [];
   for (const f of WS.findings) {
     if (f.t !== 'ip') continue;
-    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(f.v) && f.v.indexOf(':') === -1) continue;
+    /* IPv4 only: RDAP and InternetDB do not serve IPv6 well enough to chain on. */
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(f.v)) continue;
     if (seen.has(f.v)) continue;
     seen.add(f.v);
     out.push(f.v);
