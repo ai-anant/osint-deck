@@ -157,7 +157,7 @@ def render_apis(apis):
     stats = stat_tiles([
         (len(apis["entries"]), "APIs catalogued"),
         (len(used), "used by shipped modules"),
-        (sum(1 for a in apis["entries"] if a.get("cors") is True), "answered with CORS allow"),
+        (sum(1 for a in apis["entries"] if a.get("cors") is True), "passed the CORS probe"),
         (len(probed_unused), "probed and rejected"),
     ])
     used_html = table(used, True)

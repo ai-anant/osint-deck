@@ -26,6 +26,23 @@ function newCtx(type, target, mod) {
   return ctx;
 }
 
+function isPublicIPv4(ip) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip || ''));
+  if (!m) return false;
+  const a = Number(m[1]), b = Number(m[2]), c = Number(m[3]), d = Number(m[4]);
+  if ([a, b, c, d].some(function (x) { return x > 255; })) return false;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;      /* CGNAT */
+  if (a === 169 && b === 254) return false;                 /* link-local */
+  if (a === 172 && b >= 16 && b <= 31) return false;        /* RFC1918 */
+  if (a === 192 && b === 168) return false;                 /* RFC1918 */
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+  if (a === 198 && b === 51 && c === 100) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return true;
+}
+
 async function safe(promiseFactory) {
   try { return await promiseFactory(); } catch (e) { return null; }
 }
@@ -239,6 +256,10 @@ addMod({
     const out = [];
     if (ctx.type === 'ip' && target.indexOf(':') !== -1) {
       ctx.add(out, 'meta', 'RDAP.org answered HTTP 400 for IPv6 lookups during testing; registration details skipped', 'IPv6 note', 'rdap');
+      return out;
+    }
+    if (ctx.type === 'ip' && !isPublicIPv4(target)) {
+      ctx.add(out, 'meta', 'Private or reserved IPv4 address; no public RDAP record expected', 'Reserved range note', 'rdap');
       return out;
     }
     const path = ctx.type === 'ip' ? 'ip' : 'domain';

@@ -374,8 +374,8 @@ function uniqueIPs() {
   const out = [];
   for (const f of WS.findings) {
     if (f.t !== 'ip') continue;
-    /* IPv4 only: RDAP and InternetDB do not serve IPv6 well enough to chain on. */
-    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(f.v)) continue;
+    /* Public IPv4 only: RDAP and InternetDB do not handle reserved ranges or IPv6 well. */
+    if (!isPublicIPv4(f.v)) continue;
     if (seen.has(f.v)) continue;
     seen.add(f.v);
     out.push(f.v);
