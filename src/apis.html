@@ -23,6 +23,7 @@
     <a href="index.html#graph">Graph</a>
     <a href="index.html#findings">Findings</a>
     <a href="index.html#workspaces">Workspaces</a>
+    <a href="sources.html">Sources</a>
     <a href="tools.html">Tools</a>
     <a href="apis.html" class="active">APIs</a>
   </nav>
@@ -30,12 +31,15 @@
 
 <main>
   <h1>API catalogue</h1>
-  <p class="lead">Every API surveyed for OSINT Deck, with the browser test result and whether a shipped module calls it. A static GitHub Pages site can only read a response when the provider sends a permissive <code>Access-Control-Allow-Origin</code> header, so each candidate was probed on 2026-12-16 with <code>Origin: https://ai-anant.github.io</code> before it was wired in. "Used" means a module calls it and it was exercised live. "Not used" entries say why, so a later round does not re-litigate them.</p>
+  <p class="lead">Every API and data source surveyed for OSINT Deck, with the browser test result and whether a shipped module calls it. The list was reconciled against every source named by the fourteen surveyed tools: SpiderFoot's integration table, theHarvester's 69 discovery sources, the Amass source table, subfinder's 53 providers, the recon-ng marketplace, DataSploit's module tree, Sublist3r and the Maltego Transform Hub listing. A static GitHub Pages site can only read a response when the provider sends a permissive <code>Access-Control-Allow-Origin</code> header, so each candidate that could be called without a key was probed on 2026-12-16 with <code>Origin: https://ai-anant.github.io</code> before it was wired in. "Used" means a module calls it and it was exercised live. Everything else says why it is not used.</p>
+  <p class="small">Auth labels come from the surveyed tool's own documentation: <b>none</b> (documented as key-free), <b>key</b> (key or paid plan required), <b>optional</b> (works with or without a key), <b>not stated</b> (the tool does not say, mostly Amass and subfinder providers). Providers change their terms, so treat the label as a lead rather than a contract.</p>
   {{API_STATS}}
   <nav class="anchor-nav" aria-label="Sections">
     <a href="#used">Used by shipped modules ({{USED_COUNT}})</a>
     <a href="#probed">Probed, not used ({{PROBED_UNUSED_COUNT}})</a>
-    <a href="#upstream">Upstream sources, not probed ({{UPSTREAM_COUNT}})</a>
+    <a href="#upstream">Upstream, not probed ({{UPSTREAM_COUNT}})</a>
+    <a href="#upstream-sources">Technical sources ({{UPSTREAM_SOURCE_COUNT}})</a>
+    <a href="#upstream-maltego">Maltego Hub apps ({{UPSTREAM_MALTEGO_COUNT}})</a>
   </nav>
 
   <section class="api-section" id="used">
@@ -46,17 +50,21 @@
 
   <section class="api-section" id="probed">
     <h2>Probed, not used</h2>
-    <p class="small">Each row was tested from the same origin and rejected. The evidence column records the HTTP status and the header result, so the reason is checkable rather than a matter of opinion.</p>
+    <p class="small">Each row was tested from the same origin and rejected. The evidence records the HTTP status and the header result, so the reason is checkable rather than a matter of opinion.</p>
     {{API_PROBED}}
   </section>
 
   <section class="api-section" id="upstream">
     <h2>Upstream sources, not probed</h2>
-    <p class="small">Sources named by theHarvester, Amass, SpiderFoot or subfinder that were catalogued from their documentation. Most need a key or a paid plan and a server-side call; none is wired into a module.</p>
-    {{API_UPSTREAM}}
+    <p class="small">Sources named by the surveyed tools and catalogued from their documentation. Most need a key or a paid plan and a server-side call; none is wired into a module. The per-tool breakdown for these rows is on the <a href="sources.html">source matrix</a>.</p>
+    <h3 id="upstream-sources">Technical and data sources ({{UPSTREAM_SOURCE_COUNT}})</h3>
+    {{API_UPSTREAM_SOURCE}}
+    <h3 id="upstream-maltego" style="margin-top:18px">Maltego Transform Hub apps ({{UPSTREAM_MALTEGO_COUNT}})</h3>
+    <p class="small">Apps listed on the Maltego Transform Hub page on 2026-12-16. Each runs server-side in Maltego's transform infrastructure and is either a commercial data provider or a paid integration; listed here for completeness of the tool survey.</p>
+    {{API_UPSTREAM_MALTEGO}}
   </section>
 
-  <p class="note" style="margin-top:22px">Raw data for this page lives in <code>data/apis.json</code> in the repository, next to <code>data/tools.json</code>. The <a href="tools.html">tool catalogue</a> explains which tool inspired each module.</p>
+  <p class="note" style="margin-top:22px">Raw data for this page lives in <code>data/apis.json</code> and the per-tool reconciliation in <code>data/sources.json</code>, next to <code>data/tools.json</code>. The <a href="tools.html">tool catalogue</a> explains which tool inspired each module.</p>
 </main>
 
 <footer>

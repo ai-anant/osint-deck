@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source matrix · OSINT Deck</title>
+<meta name="description" content="Every data source named by the surveyed OSINT tools (SpiderFoot, theHarvester, Amass, subfinder, Maltego, recon-ng, DataSploit, Sublist3r), one row per tool and source, reconciled to the API catalogue.">
+<meta name="theme-color" content="#0b0f14">
+<link rel="canonical" href="https://ai-anant.github.io/osint-deck/sources.html">
+<link rel="stylesheet" href="{{CSS}}">
+<!-- Privacy-friendly analytics by Plausible -->
+<script async src="https://plausible.io/js/pa-sjpKwHVg4d1VODUkOil7t.js"></script>
+<script>
+  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+  plausible.init()
+</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="logo">◈</span> OSINT Deck</a>
+  <nav class="topnav" aria-label="Primary">
+    <a href="index.html#scan">Scanner</a>
+    <a href="index.html#graph">Graph</a>
+    <a href="index.html#findings">Findings</a>
+    <a href="index.html#workspaces">Workspaces</a>
+    <a href="sources.html" class="active">Sources</a>
+    <a href="tools.html">Tools</a>
+    <a href="apis.html">APIs</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Source matrix</h1>
+  <p class="lead">Every source named by the fourteen tools surveyed for OSINT Deck, one row per tool and source, reconciled against the API catalogue. Rows come from the SpiderFoot README integration table, theHarvester's discovery-source table, the Amass source table, subfinder's provider directory, the recon-ng marketplace module list, the DataSploit module tree, Sublist3r's README and the Maltego Transform Hub listing, all captured on 2026-12-16.</p>
+  <p class="small">A row with no catalogue entry is deliberate: internal analysis modules (base64 decoders, extractors), DNS techniques (zone transfers, NSEC walking, brute forcing), direct site checks that are not APIs (Sherlock, Maigret, holehe), or modules with no named provider. Filter by hand with the browser's find function; each tool has its own anchor below.</p>
+  {{SRC_STATS}}
+  <nav class="anchor-nav" aria-label="Tools">{{SRC_ANCHORS}}</nav>
+  {{SRC_SECTIONS}}
+  <p class="note info" style="margin-top:22px">Auth and key labels are transcribed from each tool's own documentation, so they carry that tool's date and bias; a "none" from theHarvester means theHarvester sends no key, not that the provider will never ask for one. Browser usability was only probed for the endpoints listed on the <a href="apis.html">API catalogue</a> page.</p>
+</main>
+
+<footer>
+  <div class="inner">
+    <span>OSINT Deck · GPL-3.0 · static build, {{BUILD}}</span>
+    <span><a href="index.html">Open the workbench</a> · <a href="tools.html">Tool catalogue</a> · <a href="apis.html">API catalogue</a></span>
+  </div>
+</footer>
+</body>
+</html>

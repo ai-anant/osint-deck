@@ -147,9 +147,9 @@ addMod({
   name: 'Certificate Transparency',
   category: 'Domain',
   types: ['domain'],
-  apis: ['crtsh', 'certspotter'],
+  apis: ['crtsh', 'certspotter', 'anubisdb'],
   keyed: false,
-  desc: 'Hostnames from CT logs via crt.sh and Cert Spotter. Both no-key and CORS-enabled.',
+  desc: 'Hostnames from CT logs via crt.sh and Cert Spotter plus passive DNS from AnubisDB. All key-free and CORS-enabled.',
   run: async function (ctx) {
     const target = ctx.target;
     const out = [];
@@ -193,7 +193,15 @@ addMod({
       } else csErr = 'HTTP ' + r.status;
     } catch (e) { csErr = e.message; }
 
-    if (!hosts.size && crtErr && csErr) throw new Error('CT sources failed (crt.sh: ' + crtErr + '; Cert Spotter: ' + csErr + ')');
+    let anErr = '';
+    try {
+      const r = await API.request('https://anubisdb.com/anubis/subdomains/' + encodeURIComponent(target), { timeout: 15000 });
+      if (r.ok && Array.isArray(r.data)) {
+        for (const n of r.data) note(n, 'AnubisDB');
+      } else anErr = 'HTTP ' + r.status;
+    } catch (e) { anErr = e.message; }
+
+    if (!hosts.size && crtErr && csErr && anErr) throw new Error('Subdomain sources failed (crt.sh: ' + crtErr + '; Cert Spotter: ' + csErr + '; AnubisDB: ' + anErr + ')');
 
     let n = 0;
     for (const kv of hosts) {
@@ -201,9 +209,10 @@ addMod({
       ctx.add(out, 'hostname', kv[0], 'CT log (' + Array.from(kv[1]).join(', ') + ')', 'ct');
       n++;
     }
-    ctx.add(out, 'meta', hosts.size + ' unique hostname(s) in CT logs' + (hosts.size > 250 ? ' (first 250 shown)' : ''), 'CT summary', 'ct-summary');
+    ctx.add(out, 'meta', hosts.size + ' unique hostname(s) across CT logs and AnubisDB' + (hosts.size > 250 ? ' (first 250 shown)' : ''), 'Subdomain summary', 'ct-summary');
     if (crtErr) ctx.add(out, 'meta', 'crt.sh unavailable: ' + crtErr, 'One CT source failed', 'ct-warn');
-    if (csErr) ctx.add(out, 'meta', 'Cert Spotter unavailable: ' + csErr, 'One CT source failed', 'ct-warn');
+    if (csErr) ctx.add(out, 'meta', 'Cert Spotter unavailable: ' + csErr, 'One source failed', 'ct-warn');
+    if (anErr) ctx.add(out, 'meta', 'AnubisDB unavailable: ' + anErr, 'One source failed', 'ct-warn');
     return out;
   }
 });
@@ -576,9 +585,9 @@ addMod({
   name: 'Username across API-readable services',
   category: 'Username',
   types: ['username'],
-  apis: ['github', 'keybase', 'hn-firebase', 'npm', 'mastodon'],
+  apis: ['github', 'gitlab', 'keybase', 'hn-firebase', 'npm', 'mastodon'],
   keyed: false,
-  desc: 'Checks GitHub, Keybase, Hacker News, npm and mastodon.social through APIs a browser may read.',
+  desc: 'Checks GitHub, GitLab, Keybase, Hacker News, npm and mastodon.social through APIs a browser may read.',
   run: async function (ctx) {
     const u = ctx.target.trim().replace(/^@/, '');
     if (!/^[a-zA-Z0-9._-]{1,64}$/.test(u)) throw new Error('Username contains characters outside [a-zA-Z0-9._-]');
@@ -663,6 +672,19 @@ addMod({
       ctx.add(out, 'meta', [d.display_name, (d.followers_count != null ? d.followers_count : '?') + ' followers', stripHtml(d.note || '').slice(0, 120)].filter(Boolean).join(' | ').slice(0, 240), 'Mastodon account: @' + (d.acct || u), 'mastodon');
     } else if (ms && ms.status === 404) checked.miss.push('Mastodon (mastodon.social)');
     else checked.err.push('Mastodon (mastodon.social)');
+
+    const gl = await safe(function () {
+      return API.request('https://gitlab.com/api/v4/users?username=' + encodeURIComponent(u), { timeout: 15000 });
+    });
+    if (gl && gl.ok && Array.isArray(gl.data)) {
+      const hit = gl.data.find(function (x) { return String(x.username).toLowerCase() === u.toLowerCase(); });
+      if (hit) {
+        checked.found.push('GitLab');
+        ctx.add(out, 'url', hit.web_url || ('https://gitlab.com/' + hit.username), 'GitLab profile', 'gitlab');
+        const bits = [hit.name, hit.bio, hit.location, hit.organization, hit.created_at ? 'joined ' + String(hit.created_at).slice(0, 10) : ''].filter(Boolean);
+        ctx.add(out, 'meta', (bits.join(' | ') || 'Profile present').slice(0, 240), 'GitLab user: ' + hit.username, 'gitlab');
+      } else checked.miss.push('GitLab');
+    } else checked.err.push('GitLab');
 
     const totalChecked = checked.found.length + checked.miss.length;
     ctx.add(out, 'meta', checked.found.length + ' of ' + totalChecked + ' API-checked services reported a profile (' + checked.found.join(', ') + ')'

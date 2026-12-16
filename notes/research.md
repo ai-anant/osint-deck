@@ -55,3 +55,38 @@ Quirks worth remembering:
 ## Browser checks after deploy
 
 Recorded in the final verification pass against the live GitHub Pages URL (see `notes/decisions.md` for the deploy mode).
+
+## Second pass: every source named by the listed tools
+
+Date: 2026-12-16 (evening). The first pass catalogued 69 APIs, mostly the ones that looked browser-usable. That was not every source the listed tools rely on, so the second pass harvested the tools' own source lists and reconciled them row by row.
+
+Harvested inputs (script: `harvest.py` in the research workspace, output `inventory.json`):
+
+| Tool | Input parsed | Rows |
+| --- | --- | --- |
+| SpiderFoot | README "MODULES / INTEGRATIONS" table (Name, URL, description, type: Free / Tiered / Commercial API / Internal); 234 module files also counted in the repo | 216 |
+| theHarvester | README "all 69 discovery sources" table (name, URL, returns, P0/P1/P2, key required/optional/no) | 69 |
+| OWASP Amass | README data-source table across APIs, Certificates, DNS, Routing, Scraping, Web Archives, WHOIS | 100 |
+| subfinder | `pkg/subscraping/sources/*` provider directories in the dev tree | 53 |
+| recon-ng | marketplace repository module tree (109 modules) mapped by filename to their provider | 109 |
+| DataSploit | repository module tree across domain/, emails/, ip/, username/ (39 modules) mapped by filename | 39 |
+| Sublist3r | README source list (Google, Yahoo, Bing, Baidu, Ask, Netcraft, VirusTotal, ThreatCrowd, DNSDumpster, ReverseDNS) | 10 |
+| Maltego | JSON listing embedded in the Transform Hub page, 2026-12-16 (99 apps) | 99 |
+
+Total 695 tool/source rows before synthetic module-only provider rows, 702 rows in `data/sources.json` after adding the five non-API tools (Photon, Sherlock, Maigret, holehe, httpx) and Shodan.
+
+Reconciliation rules:
+
+- Upstream names were matched to existing catalogue entries by alias table, then cross-tool variants were merged onto one canonical source (for example CertSpotter, Certificate Transparency -> crtsh; Farsight DNSDB -> dnsdb; `abuse.ch URLhaus`, `abuse.ch` -> urlhaus; GreyNoise Community/Enterprise -> greynoise; VirusTotal Public/Premium -> virustotal; Active pulls and DNS techniques kept as techniques, not APIs).
+- Maltego Hub apps that were only listed there became their own entries with `upstream_kind: maltego_hub`, separate from technical sources.
+- recon-ng and DataSploit modules were mapped by filename to a provider (for example `censys_*` -> Censys, `domain_emailhunter` -> Hunter.io, `username_gitlabdetails` -> GitLab, `geocode` -> Google Maps Geocoding), with modules that do not call an external service (reporting, migrations, masscan, nmap, local cracking) left unmapped on purpose.
+
+Result: 370 catalogue entries (69 curated + 301 new), 21 used by shipped modules, 349 not used. 602 of 702 source rows map to a catalogue entry; the remaining 100 are 41 SpiderFoot internal modules, 8 DNS/certificate techniques, 46 recon-ng/DataSploit modules with no named external provider, and the 5 non-API tool summaries.
+
+Newly probed in this pass (CORS header checked with Origin https://ai-anant.github.io):
+
+- GitLab API `GET /api/v4/users?username=<name>`: HTTP 200, `access-control-allow-origin: *` -> integrated into `username-profiles`.
+- AnubisDB `GET https://anubisdb.com/anubis/subdomains/<domain>`: HTTP 200, `access-control-allow-origin: *`, JSON array -> integrated into `subdomains-ct`. The older `jldc.me` host answers 301 to `anubisdb.com`.
+- Candidate endpoints that gave no response from the build container (timeout/refused, so left unprobed and not integrated): crt.name, ThreatMiner (522), ThreatCrowd, Arquivo.pt, ip.thc.org, subdomain.app, Hudson Rock, Sourcegraph, APIs.guru, Shodan CTL, Mojeek, DuckDuckGo HTML, Ahmia, AdGuard/CleanBrowsing/Cloudflare-security/Quad9 DoH block checks, Netcraft, Spyse, Robtex free API, Hackertarget reverseds, Whoxy, IPInfoDB, ipstack, Twitter API, Telegram page, FullHunt, Quake, Netlas, Validin, PugRecon, HackerTarget hostsearch (already known no CORS).
+
+AnubisDB note for live testing: for `example.com` it returned a very large synthetic-looking subdomain list (0.example.com, 001.example.com ...), so the 250-hostname cap and summary count matter. For ordinary domains the list is smaller.

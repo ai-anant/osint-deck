@@ -3,7 +3,7 @@
 
 - Concatenates src/js/*.js with the JSON data embedded as window.OSINT_DATA
 - Content-hashes the CSS and JS bundles
-- Renders tools.html and apis.html from data/tools.json and data/apis.json
+- Renders tools.html, apis.html and sources.html from data/*.json
 - Fails on broken data references or unfilled template placeholders
 """
 import hashlib
@@ -11,7 +11,6 @@ import html
 import json
 import re
 import shutil
-import sys
 import time
 from pathlib import Path
 
@@ -20,6 +19,8 @@ SRC = ROOT / "src"
 DATA = ROOT / "data"
 DIST = ROOT / "dist"
 BUILD = time.strftime("%Y-%m-%d")
+
+AUTH_LABEL = {"none": "none", "key": "key", "optional": "optional", "unknown": "not stated"}
 
 
 def esc(value):
@@ -35,7 +36,7 @@ def module_ids_from_source():
     return set(re.findall(r"^\s*id:\s*'([a-z0-9-]+)'", js, flags=re.M))
 
 
-def validate(tools, apis, module_ids):
+def validate(tools, apis, module_ids, sources):
     errors = []
     api_ids = set()
     for a in apis["entries"]:
@@ -62,8 +63,17 @@ def validate(tools, apis, module_ids):
     js = (SRC / "js" / "20-modules.js").read_text(encoding="utf-8")
     for block in re.findall(r"apis:\s*\[([^\]]*)\]", js):
         for aid in re.findall(r"'([^']+)'", block):
-            if aid and aid not in api_ids and aid not in ("",):
+            if aid and aid not in api_ids:
                 errors.append(f"module references uncatalogued api id: {aid}")
+    # source matrix integrity
+    tool_ids = {t["id"] for t in tools["entries"]}
+    for t in sources.get("tools", []):
+        if t["id"] not in tool_ids:
+            errors.append(f"sources.json: unknown tool id {t['id']}")
+    for r in sources.get("rows", []):
+        aid = r.get("api_id")
+        if aid and aid not in api_ids:
+            errors.append(f"sources.json: {r['tool']}/{r['source']} references unknown api {aid}")
     if errors:
         raise SystemExit("data validation failed:\n  - " + "\n  - ".join(errors))
 
@@ -80,16 +90,19 @@ def ul(items):
     return "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>"
 
 
-def render_tools(tools):
+def render_tools(tools, sources):
+    source_counts = {t["id"]: t.get("source_rows", 0) for t in sources.get("tools", [])}
     cards, anchors = [], []
     for t in tools["entries"]:
         star = f"★ {t['stars']:,}" if t.get("stars") else "no repo"
-        link = ""
         if str(t.get("repo", "")).startswith("https://github.com/"):
             slug = t["repo"].rstrip("/").split("/")[-1]
             link = f' · <a href="{esc(t["repo"])}" rel="noopener noreferrer">{esc(slug)} on GitHub</a>'
         else:
             link = f' · <a href="{esc(t["repo"])}" rel="noopener noreferrer">project site</a>'
+        n_src = source_counts.get(t["id"], 0)
+        if n_src:
+            link += f' · <a href="sources.html#tool-{esc(t["id"])}">{n_src} source row(s)</a>'
         anchors.append(f'<a href="#tool-{esc(t["id"])}">{esc(t["name"])}</a>')
         card = [
             f'<article class="card tool-card" id="tool-{esc(t["id"])}">',
@@ -111,15 +124,18 @@ def render_tools(tools):
         (len(tools["entries"]), "tools surveyed"),
         (f"{stars:,}", f"combined stars on {len(with_repos)} repos"),
         (len(licences), "licence families"),
-        (sum(1 for t in tools["entries"] if str(t.get("repo", "")).startswith("https://github.com/")), "open-source repositories"),
+        (sum(len(t.get("data_sources", [])) for t in tools["entries"]), "documented source areas"),
     ])
     return stats, "".join(anchors), "".join(cards)
 
 
 def render_apis(apis):
-    used = [a for a in apis["entries"] if a["status"] in ("used", "used-key")]
-    probed_unused = [a for a in apis["entries"] if a["status"] == "not-used" and a.get("source") == "probed"]
-    upstream = [a for a in apis["entries"] if a["status"] == "not-used" and a.get("source") == "upstream"]
+    entries = apis["entries"]
+    used = [a for a in entries if a["status"] in ("used", "used-key")]
+    probed_unused = [a for a in entries if a["status"] == "not-used" and a.get("source") == "probed"]
+    upstream = [a for a in entries if a["status"] == "not-used" and a.get("source") == "upstream"]
+    upstream_hub = [a for a in upstream if a.get("upstream_kind") == "maltego_hub"]
+    upstream_src = [a for a in upstream if a.get("upstream_kind") != "maltego_hub"]
 
     def table(entries, show_modules):
         head = "<tr><th>API</th><th>Category</th><th>Auth / access</th><th>CORS</th><th>Status</th>"
@@ -136,15 +152,21 @@ def render_apis(apis):
             status_txt = {"used": "used", "used-key": "used (key)", "not-used": "not used"}[a["status"]]
             mods = ", ".join(f"<code>{esc(m)}</code>" for m in a.get("used_in", [])) or "—"
             notes = []
-            if a.get("cors_evidence"):
+            if a.get("cors_evidence") and a["status"] != "not-used":
                 notes.append(f"<b>CORS probe:</b> {esc(a['cors_evidence'])}")
-            notes.append(esc(a.get("notes", "")))
+            elif a.get("cors_evidence") and a.get("source") == "probed":
+                notes.append(f"<b>CORS probe:</b> {esc(a['cors_evidence'])}")
+            if a.get("listed_by"):
+                notes.append("<b>Listed by:</b> " + esc(", ".join(a["listed_by"])))
+            if a.get("notes"):
+                notes.append(esc(a["notes"]))
             if a.get("free_tier"):
                 notes.append(f"<b>Access:</b> {esc(a['free_tier'])}")
+            auth = AUTH_LABEL.get(a.get("auth", "none"), a.get("auth", "none"))
             cells = [
-                f"<td><b>{esc(a['name'])}</b><div class=\"tiny mono\">{esc(a.get('provider', ''))}</div><div class=\"tiny mono\">{esc(a.get('endpoint', ''))}</div></td>",
+                f"<td><b id=\"api-{esc(a['id'])}\">{esc(a['name'])}</b><div class=\"tiny mono\">{esc(a.get('provider', ''))}</div><div class=\"tiny mono\">{esc(a.get('endpoint', ''))}</div></td>",
                 f"<td>{esc(a.get('category', ''))}</td>",
-                f"<td>{esc(a.get('auth', 'none'))}</td>",
+                f"<td>{esc(auth)}</td>",
                 f"<td>{cors_html}</td>",
                 f"<td class=\"{status_cls}\">{status_txt}</td>",
             ]
@@ -155,16 +177,79 @@ def render_apis(apis):
         return '<div class="tablewrap"><table class="api-table"><thead>' + head + "</thead><tbody>" + "".join(rows) + "</tbody></table></div>"
 
     stats = stat_tiles([
-        (len(apis["entries"]), "APIs catalogued"),
+        (len(entries), "APIs catalogued"),
         (len(used), "used by shipped modules"),
-        (sum(1 for a in apis["entries"] if a.get("cors") is True), "passed the CORS probe"),
+        (sum(1 for a in entries if a.get("cors") is True), "passed the CORS probe"),
         (len(probed_unused), "probed and rejected"),
+        (len(upstream), "upstream sources and Hub apps"),
     ])
-    used_html = table(used, True)
-    probed_html = table(probed_unused, False)
-    upstream_html = table(upstream, False)
-    counts = (len(used), len(probed_unused), len(upstream))
-    return stats, used_html, probed_html, upstream_html, counts
+    counts = {
+        "used": len(used), "probed_unused": len(probed_unused), "upstream": len(upstream),
+        "upstream_src": len(upstream_src), "upstream_hub": len(upstream_hub),
+    }
+    return stats, table(used, True), table(probed_unused, False), table(upstream_src, False), table(upstream_hub, False), counts
+
+
+def render_sources(sources, apis):
+    rows = sources.get("rows", [])
+    tools = sources.get("tools", [])
+    apis_by_id = {a["id"]: a for a in apis["entries"]}
+    anchors, sections = [], []
+    for t in tools:
+        tro = [r for r in rows if r["tool"] == t["id"]]
+        anchors.append(f'<a href="#tool-{esc(t["id"])}">{esc(t["name"])} ({len(tro)})</a>')
+        body = []
+        for r in tro:
+            src_cell = f'<b>{esc(r["source"])}</b>'
+            if r.get("url"):
+                u = r["url"]
+                src_cell += f'<div class="tiny mono"><a href="{esc(u)}" rel="noopener noreferrer">{esc(u if len(u) <= 70 else u[:67] + "…")}</a></div>'
+            kind = esc(r.get("kind") or "—")
+            auth_bits = []
+            if r.get("auth"):
+                auth_bits.append(AUTH_LABEL.get(r["auth"], r["auth"]))
+            if r.get("key") and r["key"] != "unknown":
+                auth_bits.append(r["key"] + " key")
+            if r.get("provider"):
+                auth_bits.append("provider: " + r["provider"])
+            auth_cell = esc(", ".join(auth_bits)) if auth_bits else "—"
+            type_bits = []
+            if r.get("activity"):
+                type_bits.append(r["activity"])
+            tn = r.get("type_note")
+            if tn and str(tn).lower() != (r.get("kind") or "").lower():
+                type_bits.append(str(tn))
+            type_cell = esc(", ".join(type_bits)) if type_bits else "—"
+            if r.get("api_id") and r["api_id"] in apis_by_id:
+                a = apis_by_id[r["api_id"]]
+                st = ""
+                if a["status"] == "used":
+                    st = ' <span class="badge">used</span>'
+                elif a["status"] == "used-key":
+                    st = ' <span class="badge key">used (key)</span>'
+                cat_cell = f'<a href="apis.html#api-{esc(a["id"])}">{esc(a["name"])}</a>{st}'
+            else:
+                cat_cell = "—"
+            notes = esc(r.get("description") or "")
+            body.append(
+                "<tr>" +
+                f"<td>{src_cell}</td><td>{kind}</td><td>{auth_cell}</td><td>{type_cell}</td><td>{cat_cell}</td><td class=\"notes\">{notes}</td></tr>"
+            )
+        head = "<tr><th>Source</th><th>Kind</th><th>Auth / key / provider</th><th>Activity / type</th><th>Catalogue entry</th><th>Notes</th></tr>"
+        sections.append(
+            f'<section class="api-section" id="tool-{esc(t["id"])}">' +
+            f'<h2>{esc(t["name"])} <span class="small">· {len(tro)} source row(s) · <a href="{esc(t["url"])}" rel="noopener noreferrer">source list</a></span></h2>' +
+            '<div class="tablewrap"><table class="api-table"><thead>' + head + "</thead><tbody>" + "".join(body) + "</tbody></table></div></section>"
+        )
+    mapped = sum(1 for r in rows if r.get("api_id"))
+    unique_mapped = len({r["api_id"] for r in rows if r.get("api_id")})
+    stats = stat_tiles([
+        (len(rows), f"source rows across {len(tools)} tools"),
+        (mapped, "rows mapped to a catalogue entry"),
+        (unique_mapped, "catalogue entries referenced"),
+        (len(apis["entries"]), "API catalogue entries in total"),
+    ])
+    return stats, "".join(anchors), "".join(sections)
 
 
 def fill(template, replacements):
@@ -180,8 +265,9 @@ def fill(template, replacements):
 def main():
     tools = json.loads((DATA / "tools.json").read_text(encoding="utf-8"))
     apis = json.loads((DATA / "apis.json").read_text(encoding="utf-8"))
+    sources = json.loads((DATA / "sources.json").read_text(encoding="utf-8"))
     module_ids = module_ids_from_source()
-    validate(tools, apis, module_ids)
+    validate(tools, apis, module_ids, sources)
 
     if DIST.exists():
         shutil.rmtree(DIST)
@@ -198,8 +284,9 @@ def main():
     js_name = f"app.{sha(js)}.js"
     (DIST / "js" / js_name).write_text(js, encoding="utf-8")
 
-    tool_stats, tool_anchors, tool_cards = render_tools(tools)
-    api_stats, api_used, api_probed, api_upstream, counts = render_apis(apis)
+    tool_stats, tool_anchors, tool_cards = render_tools(tools, sources)
+    api_stats, api_used, api_probed, api_upstream_src, api_upstream_hub, counts = render_apis(apis)
+    src_stats, src_anchors, src_sections = render_sources(sources, apis)
 
     index = fill((SRC / "index.html").read_text(encoding="utf-8"), {
         "CSS": f"css/{css_name}", "JS": f"js/{js_name}", "BUILD": BUILD,
@@ -210,19 +297,27 @@ def main():
     })
     apis_page = fill((SRC / "apis.html").read_text(encoding="utf-8"), {
         "CSS": f"css/{css_name}", "BUILD": BUILD, "API_STATS": api_stats,
-        "API_USED": api_used, "API_PROBED": api_probed, "API_UPSTREAM": api_upstream,
-        "USED_COUNT": str(counts[0]), "PROBED_UNUSED_COUNT": str(counts[1]), "UPSTREAM_COUNT": str(counts[2]),
+        "API_USED": api_used, "API_PROBED": api_probed,
+        "API_UPSTREAM_SOURCE": api_upstream_src, "API_UPSTREAM_MALTEGO": api_upstream_hub,
+        "USED_COUNT": str(counts["used"]), "PROBED_UNUSED_COUNT": str(counts["probed_unused"]),
+        "UPSTREAM_COUNT": str(counts["upstream"]), "UPSTREAM_SOURCE_COUNT": str(counts["upstream_src"]),
+        "UPSTREAM_MALTEGO_COUNT": str(counts["upstream_hub"]),
+    })
+    sources_page = fill((SRC / "sources.html").read_text(encoding="utf-8"), {
+        "CSS": f"css/{css_name}", "BUILD": BUILD, "SRC_STATS": src_stats,
+        "SRC_ANCHORS": src_anchors, "SRC_SECTIONS": src_sections,
     })
 
     (DIST / "index.html").write_text(index, encoding="utf-8")
     (DIST / "tools.html").write_text(tools_page, encoding="utf-8")
     (DIST / "apis.html").write_text(apis_page, encoding="utf-8")
+    (DIST / "sources.html").write_text(sources_page, encoding="utf-8")
     (DIST / ".nojekyll").write_text("", encoding="utf-8")
 
-    print(f"built dist/: {len(tools['entries'])} tools, {len(apis['entries'])} APIs, {len(module_ids)} module ids")
+    print(f"built dist/: {len(tools['entries'])} tools, {len(apis['entries'])} APIs, {len(sources['rows'])} source rows, {len(module_ids)} module ids")
     print(f"  css/{css_name} ({len(css):,} bytes)")
     print(f"  js/{js_name} ({len(js):,} bytes)")
-    print("  index.html, tools.html, apis.html, .nojekyll")
+    print("  index.html, tools.html, apis.html, sources.html, .nojekyll")
 
 
 if __name__ == "__main__":
