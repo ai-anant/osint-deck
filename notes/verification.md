@@ -53,3 +53,18 @@ Live checks:
 - Username `sytses` (after clearing localStorage): 39 findings; GitLab profile `https://gitlab.com/sytses` and "GitLab user: sytses" (Sid Sijbrandij) present, alongside GitHub; summary reads "2 of 6 API-checked services reported a profile (GitHub, GitLab)". 0 page errors.
 - Domain `iana.org`: 165 findings, 73 nodes, 49 s, 0 failed modules. Subdomain module reported "37 unique hostname(s) across CT logs and AnubisDB", 33 findings tagged AnubisDB; crt.sh returned a network/CORS error on this run and the module fell back to Cert Spotter plus AnubisDB as designed. 0 page errors.
 - Module picker shows the updated description "Hostnames from CT logs via crt.sh and Cert Spotter plus passive DNS from AnubisDB. All key-free and CORS-enabled."
+
+## Third pass verification (external catalogues and new integrations)
+
+Build: JS bundle `app.f88b6a8966.js`, stylesheet `app.8e98a5cca2.css`. `check_site.py` crawled 4 pages: 0 broken internal links, 0 orphans, 0 duplicate titles, 0 h1 errors.
+
+Catalogue: 825 unique entries (825 ids, 825 names), status 30 used (29 used + 1 used-key) / 795 not used; `listed_by` present on 812 rendered rows. `apis.html` rows 831 (825 APIs + 6 catalogue-provenance rows), 825 `api-*` anchors, anchors resolve, no overflow at 1280px or 390px. `sources.html` unchanged at 702 rows; stat notes "825 API catalogue entries in total". Catalogue section lists public-apis (2,798 rows, +163), API-s-for-OSINT (277 considered, +179), APIs.guru (2,529, +13), security-apis (129, +73), two tool-only awesome lists (+0) and the eight API directories.
+
+Live browser checks (Chromium, cache cleared):
+
+- IP `45.33.32.156`: 40 findings, 0 errors. `ip-intel` returned IPDatum flags ("is_cloud, is_datacenter", "network type cloud, org type cloud") and VPNDetection flags plus prefix/RPKI ("Prefix 45.33.32.0/19 (Akamai Connected Cloud) RPKI: valid"). `exposure` returned the InternetDB CVE list, 9 EPSS rows and 3 OSV summaries (for example CVE-2022-22719: "mod_lua Use of uninitialized value ...").
+- Email `test@mailinator.com` (`email-validate` only): 9 findings; Disify row "disposable=true, role=false, free=false, confidence=100; signals: blacklist_exact, keyword_match, mx_blacklist_exact". `test@gmail.com`: "disposable=false, role=false, free=true, confidence=0; signals: none". (First live run on www.disify.com failed with a CORS error because its 301 lacks the header; switching to the apex host fixed it and both cases now pass.)
+- Domain `example.com` (`domain-rank` only): Tranco rank "Rank 191 on 2026-12-16 (was 180 on 2026-11-09; 38 snapshot(s))".
+- Org `Anthropic` (full recon): 31 findings, 0 errors. New rows: ROR "Anthropic (United States) (San Francisco, United States)" with ror.org link; OpenAlex "1019 works, 93126 citations" with openalex.org link; W System company "ANTHROPIC, PBC - US; WILMINGTON; active; registry 4860621; LEI 984500B6DEB8CEBC4Z70; via GLEIF Global LEI Index"; W System sanctions "No match in EU, UN, OFAC and UK sanctions lists (top score 0)".
+- Module count in app: 15 (added `domain-rank`); IP module list still 5.
+- Earlier regression check: exposure previously turned the InternetDB `vulns` array into object indices ("0, 1, 2"); fixed to read the array and re-verified on 45.33.32.156.
