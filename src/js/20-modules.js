@@ -339,6 +339,33 @@ addMod({
   }
 });
 
+addMod({
+  id: 'domain-rank',
+  name: 'Tranco rank',
+  category: 'Domain',
+  types: ['domain'],
+  apis: ['tranco'],
+  keyed: false,
+  desc: 'Tranco top-1M rank history for the domain (research-grade site ranking).',
+  run: async function (ctx) {
+    const out = [];
+    const r = await API.request('https://tranco-list.eu/api/ranks/domain/' + encodeURIComponent(ctx.target), { timeout: 15000 });
+    if (r.status === 404) {
+      ctx.add(out, 'meta', 'Not present in the Tranco top-1M ranking', 'Tranco rank', 'rank');
+      return out;
+    }
+    if (!r.ok || !r.data) throw new Error('Tranco HTTP ' + r.status);
+    const ranks = Array.isArray(r.data.ranks) ? r.data.ranks : [];
+    if (!ranks.length) {
+      ctx.add(out, 'meta', 'No Tranco rank snapshots returned', 'Tranco rank', 'rank');
+      return out;
+    }
+    const latest = ranks[0], oldest = ranks[ranks.length - 1];
+    ctx.add(out, 'meta', 'Rank ' + latest.rank + ' on ' + latest.date + ' (was ' + oldest.rank + ' on ' + oldest.date + '; ' + ranks.length + ' snapshot(s))', 'Tranco top-1M rank', 'rank');
+    return out;
+  }
+});
+
 /* ------------------------------- ip ------------------------------- */
 
 addMod({
@@ -346,25 +373,64 @@ addMod({
   name: 'IP intelligence',
   category: 'IP',
   types: ['ip'],
-  apis: ['ipinfo'],
+  apis: ['ipinfo', 'ipdatum', 'vpndetection'],
   keyed: false,
-  desc: 'Geolocation, hostname, ASN and organisation from ipinfo.io.',
+  desc: 'Geolocation, hostname, ASN and organisation (ipinfo) plus hosting and anonymity flags (IPDatum, VPNDetection).',
   run: async function (ctx) {
-    const r = await API.json('https://ipinfo.io/' + encodeURIComponent(ctx.target) + '/json', { timeout: 15000 });
-    const d = r.data || {};
     const out = [];
-    const loc = [d.city, d.region, d.country].filter(Boolean).join(', ');
-    if (loc) ctx.add(out, 'meta', loc, 'Location (ipinfo)', 'geo');
-    if (d.org) {
-      const m = String(d.org).match(/^(AS\d+)\s+(.*)$/);
-      if (m) ctx.add(out, 'asn', m[1], 'Organisation: ' + m[2] + ' (ipinfo)', 'org');
-      else ctx.add(out, 'meta', String(d.org), 'Organisation (ipinfo)', 'org');
+    let infoErr = '';
+    try {
+      const r = await API.json('https://ipinfo.io/' + encodeURIComponent(ctx.target) + '/json', { timeout: 15000 });
+      const d = r.data || {};
+      const loc = [d.city, d.region, d.country].filter(Boolean).join(', ');
+      if (loc) ctx.add(out, 'meta', loc, 'Location (ipinfo)', 'geo');
+      if (d.org) {
+        const m = String(d.org).match(/^(AS\d+)\s+(.*)$/);
+        if (m) ctx.add(out, 'asn', m[1], 'Organisation: ' + m[2] + ' (ipinfo)', 'org');
+        else ctx.add(out, 'meta', String(d.org), 'Organisation (ipinfo)', 'org');
+      }
+      if (d.hostname) ctx.add(out, 'hostname', d.hostname.toLowerCase(), 'PTR / hostname (ipinfo)', 'hostname');
+      if (d.timezone) ctx.add(out, 'meta', d.timezone, 'Timezone (ipinfo)', 'tz');
+      if (d.loc) ctx.add(out, 'meta', d.loc, 'Coordinates (ipinfo)', 'geo');
+      if (d.bogon) ctx.add(out, 'meta', 'Bogon address (not globally routable)', 'Note (ipinfo)', 'bogon');
+    } catch (e) { infoErr = e.message; }
+
+    const pairs = await Promise.all([
+      safe(function () { return API.request('https://api.ipdatum.com/v1/ip/' + encodeURIComponent(ctx.target), { timeout: 15000 }); }),
+      safe(function () { return API.request('https://api.vpndetection.io/' + encodeURIComponent(ctx.target), { timeout: 15000 }); })
+    ]);
+    const idm = pairs[0], vpn = pairs[1];
+
+    if (idm && idm.ok && idm.data && idm.data.security) {
+      const sec = idm.data.security;
+      const on = Object.keys(sec).filter(function (k) { return sec[k] === true; });
+      ctx.add(out, 'meta', on.length ? on.join(', ') : 'no privacy or hosting flags set', 'Security flags (IPDatum)', 'ipdatum');
+      if (idm.data.network) {
+        const bits = [];
+        if (idm.data.network.network_type) bits.push('network type ' + idm.data.network.network_type);
+        if (idm.data.network.org_type) bits.push('org type ' + idm.data.network.org_type);
+        if (bits.length) ctx.add(out, 'meta', bits.join(', '), 'Network classification (IPDatum)', 'ipdatum');
+      }
+    } else if (infoErr) {
+      /* leave a note only when the primary also failed */
     }
-    if (d.hostname) ctx.add(out, 'hostname', d.hostname.toLowerCase(), 'PTR / hostname (ipinfo)', 'hostname');
-    if (d.timezone) ctx.add(out, 'meta', d.timezone, 'Timezone (ipinfo)', 'tz');
-    if (d.loc) ctx.add(out, 'meta', d.loc, 'Coordinates (ipinfo)', 'geo');
-    if (d.bogon) ctx.add(out, 'meta', 'Bogon address (not globally routable)', 'Note (ipinfo)', 'bogon');
-    if (!out.length) ctx.add(out, 'meta', 'No ipinfo data for this address', 'Empty response', 'ipinfo');
+
+    if (vpn && vpn.ok && vpn.data) {
+      const v = vpn.data;
+      const on = ['is_vpn', 'is_tor', 'is_relay', 'is_anycast', 'is_bogon'].filter(function (k) { return v[k] === true; });
+      ctx.add(out, 'meta', on.length ? on.join(', ') : 'none of is_vpn, is_tor, is_relay, is_anycast, is_bogon set', 'Anonymity flags (VPNDetection)', 'vpndetection');
+      if (v.asn && v.asn.prefix) {
+        ctx.add(out, 'meta', 'Prefix ' + v.asn.prefix + ' (' + (v.asn.name || ('AS' + v.asn.asn)) + ') RPKI: ' + (v.asn.rpki_status || 'unknown'), 'Announced prefix and RPKI status (VPNDetection)', 'rpki');
+      }
+      if (v.hostname) ctx.add(out, 'hostname', String(v.hostname).toLowerCase(), 'PTR / hostname (VPNDetection)', 'hostname');
+    }
+
+    if (!out.length) {
+      if (infoErr) throw new Error('All IP sources failed: ipinfo ' + infoErr);
+      ctx.add(out, 'meta', 'No IP intelligence returned', 'Empty result', 'ipinfo');
+    } else if (infoErr) {
+      ctx.add(out, 'meta', 'ipinfo unavailable: ' + infoErr, 'One source failed', 'ipinfo');
+    }
     return out;
   }
 });
@@ -442,9 +508,9 @@ addMod({
   name: 'Exposure (InternetDB)',
   category: 'IP',
   types: ['ip'],
-  apis: ['internetdb'],
+  apis: ['internetdb', 'epss', 'osv'],
   keyed: false,
-  desc: 'Open ports, hostnames, tags, CPEs and CVEs from Shodan InternetDB. No key required.',
+  desc: 'Open ports, hostnames, tags, CPEs and CVEs from Shodan InternetDB, with EPSS scores and OSV details for those CVEs.',
   run: async function (ctx) {
     const r = await API.request('https://internetdb.shodan.io/' + encodeURIComponent(ctx.target), { timeout: 15000 });
     const out = [];
@@ -460,7 +526,31 @@ addMod({
     if ((d.tags || []).length) ctx.add(out, 'meta', d.tags.join(', '), 'Tags (InternetDB)', 'tags');
     if ((d.cpes || []).length) ctx.add(out, 'meta', d.cpes.slice(0, 12).join(', '), 'CPEs (InternetDB)', 'cpes');
     const vulns = Object.keys(d.vulns || {});
-    if (vulns.length) ctx.add(out, 'meta', vulns.slice(0, 25).join(', ') + (vulns.length > 25 ? ' and ' + (vulns.length - 25) + ' more' : ''), 'Known CVEs (InternetDB)', 'vulns');
+    if (vulns.length) {
+      ctx.add(out, 'meta', vulns.slice(0, 25).join(', ') + (vulns.length > 25 ? ' and ' + (vulns.length - 25) + ' more' : ''), 'Known CVEs (InternetDB)', 'vulns');
+
+      /* EPSS scores in one batch request. */
+      try {
+        const er = await API.request('https://api.first.org/data/v1/epss?cve=' + encodeURIComponent(vulns.slice(0, 25).join(',')), { timeout: 15000 });
+        if (er.ok && er.data && Array.isArray(er.data.data)) {
+          for (const row of er.data.data.slice(0, 10)) {
+            const pct = row.percentile != null ? ' (percentile ' + Number(row.percentile).toFixed(2) + ')' : '';
+            ctx.add(out, 'meta', row.cve + ': EPSS ' + Number(row.epss).toFixed(3) + pct, 'Exploit prediction (FIRST EPSS)', 'epss');
+          }
+        }
+      } catch (e) { /* optional enrichment */ }
+
+      /* OSV detail for the first three CVEs. */
+      for (const cve of vulns.slice(0, 3)) {
+        try {
+          const or = await API.request('https://api.osv.dev/v1/vulns/' + encodeURIComponent(cve), { timeout: 15000 });
+          if (or.ok && or.data) {
+            const summary = String(or.data.summary || (or.data.details || '').split('\n')[0] || '').slice(0, 200);
+            if (summary) ctx.add(out, 'meta', cve + ': ' + summary, 'CVE detail (OSV)', 'osv');
+          }
+        } catch (e) { /* optional enrichment */ }
+      }
+    }
     return out;
   }
 });
@@ -499,9 +589,9 @@ addMod({
   name: 'Email validation and mail routing',
   category: 'Email',
   types: ['email'],
-  apis: ['googledoh', 'cloudflaredoh'],
+  apis: ['googledoh', 'cloudflaredoh', 'disify'],
   keyed: false,
-  desc: 'Syntax check, MX records, A record, SPF and DMARC for the email domain.',
+  desc: 'Syntax check, MX, A, SPF, DMARC plus disposable/role/free signals from Disify.',
   run: async function (ctx) {
     const email = ctx.target;
     const out = [];
@@ -533,6 +623,19 @@ addMod({
     const dms = (await dnsAnswers('_dmarc.' + domain, 'TXT')).map(function (a) { return a.data; });
     const dm = dms.find(function (s) { return s.toLowerCase().includes('v=dmarc1'); });
     ctx.add(out, 'meta', dm ? dm.slice(0, 200) : 'No DMARC record', 'DMARC', 'dmarc');
+
+    try {
+      const dr = await API.request('https://www.disify.com/api/email/' + encodeURIComponent(email), { timeout: 15000 });
+      if (dr.ok && dr.data && typeof dr.data.disposable === 'boolean') {
+        const dd = dr.data;
+        const signals = Array.isArray(dd.signals) && dd.signals.length ? dd.signals.join(', ') : 'none';
+        ctx.add(out, 'meta', 'disposable=' + dd.disposable + ', role=' + dd.role + ', free=' + dd.free + ', confidence=' + dd.confidence + '; signals: ' + signals, 'Disposable/role/free email signals (Disify)', 'disify');
+      } else {
+        ctx.add(out, 'meta', 'Disify returned HTTP ' + dr.status, 'Disify lookup unavailable', 'disify');
+      }
+    } catch (e) {
+      ctx.add(out, 'meta', 'Disify lookup failed: ' + e.message, 'Disify lookup unavailable', 'disify');
+    }
     return out;
   }
 });
@@ -757,9 +860,9 @@ addMod({
   name: 'Organisation and keyword intel',
   category: 'Org',
   types: ['org'],
-  apis: ['wikipedia', 'wikidata', 'hn-algolia', 'nominatim', 'github'],
+  apis: ['wikipedia', 'wikidata', 'hn-algolia', 'nominatim', 'github', 'ror', 'openalex', 'wsystem'],
   keyed: false,
-  desc: 'Wikipedia, Wikidata, Hacker News, OpenStreetMap and a GitHub org/user lookup for a name.',
+  desc: 'Wikipedia, Wikidata, Hacker News, OpenStreetMap, ROR, OpenAlex, W System company and sanctions screening, and a GitHub org/user lookup for a name.',
   run: async function (ctx) {
     const q = ctx.target;
     const out = [];
@@ -815,8 +918,58 @@ addMod({
         if (bits.length) ctx.add(out, 'meta', bits.join(' | ').slice(0, 220), 'GitHub ' + kind + ' details', 'github');
       }
     }));
+    tasks.push(safe(async function () {
+      const r = await API.request('https://api.ror.org/v2/organizations?query=' + qEnc, { timeout: 15000 });
+      const item = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items[0] : null;
+      if (item) {
+        const names = item.names || [];
+        const disp = (names.find(function (x) { return x.types && x.types.indexOf('ror_display') !== -1; }) || names[0] || {}).value || item.id || q;
+        const gl = (item.locations && item.locations[0] && item.locations[0].geonames_details) || {};
+        const where = [gl.name, gl.country_name].filter(Boolean).join(', ');
+        ctx.add(out, 'meta', disp + (where ? ' (' + where + ')' : ''), 'Research organisation registry (ROR)', 'ror');
+        if (item.id) ctx.add(out, 'url', item.id, 'ROR record: ' + disp, 'ror');
+        const web = (item.links || []).find(function (l) { return l.type === 'website'; });
+        if (web && web.value) ctx.add(out, 'url', web.value, 'Website on ROR record: ' + disp, 'ror');
+      }
+    }));
+    tasks.push(safe(async function () {
+      const r = await API.request('https://api.openalex.org/institutions?search=' + qEnc + '&per-page=1', { timeout: 15000 });
+      const inst = r.ok && r.data && Array.isArray(r.data.results) ? r.data.results[0] : null;
+      if (inst) {
+        const bits = [inst.type, inst.country_code].filter(Boolean).join(', ');
+        ctx.add(out, 'meta', inst.display_name + (bits ? ' (' + bits + ')' : '') + ' - ' + (inst.works_count != null ? inst.works_count : '?') + ' works, ' + (inst.cited_by_count != null ? inst.cited_by_count : '?') + ' citations', 'Institution record (OpenAlex)', 'openalex');
+        if (inst.id) ctx.add(out, 'url', inst.id, 'OpenAlex record: ' + inst.display_name, 'openalex');
+        if (inst.homepage_url) ctx.add(out, 'url', inst.homepage_url, 'Homepage on OpenAlex record', 'openalex');
+      }
+    }));
+    tasks.push(safe(async function () {
+      const r = await API.request('https://api.wsystem.dev/company?q=' + qEnc, { timeout: 15000 });
+      const rows = r.ok && r.data && Array.isArray(r.data.results) ? r.data.results : [];
+      for (const c of rows.slice(0, 3)) {
+        const bits = [c.country, c.city, c.status ? String(c.status).toLowerCase() : '', c.registry_id ? 'registry ' + c.registry_id : '', c.lei ? 'LEI ' + c.lei : '', c.source ? 'via ' + c.source : ''].filter(Boolean);
+        ctx.add(out, 'meta', (c.name || '') + ' - ' + bits.join('; '), 'Company registry (W System)', 'wsystem');
+        if (c.website) ctx.add(out, 'url', normUrl(c.website), 'Website in company record: ' + c.name, 'wsystem');
+        if (c.source_url) ctx.add(out, 'url', c.source_url, 'Registry source for ' + c.name, 'wsystem');
+      }
+      if (!rows.length) ctx.add(out, 'meta', 'No company registry match for ' + q, 'Company registry (W System)', 'wsystem');
+    }));
+    tasks.push(safe(async function () {
+      const r = await API.request('https://api.wsystem.dev/sanctions/screen?name=' + qEnc, { timeout: 15000 });
+      if (r.ok && r.data) {
+        const d = r.data;
+        const matches = Array.isArray(d.matches) ? d.matches : [];
+        if (d.status === 'no_match' || !matches.length) {
+          ctx.add(out, 'meta', 'No match in EU, UN, OFAC and UK sanctions lists (top score ' + (d.top_score != null ? d.top_score : 'n/a') + ')', 'Sanctions screening (W System)', 'sanctions');
+        } else {
+          for (const mt of matches.slice(0, 3)) {
+            ctx.add(out, 'meta', (mt.sanctioned_name || mt.matched_name || 'match') + ' - ' + (mt.list || '') + ' ' + (mt.list_id || '') + ' (score ' + (mt.score != null ? mt.score : '?') + ')' + (mt.matched_name ? '; matched "' + mt.matched_name + '"' : ''), 'Sanctions candidate (W System)', 'sanctions');
+          }
+        }
+      }
+    }));
+
     await Promise.all(tasks);
-    if (!out.length) throw new Error('No results from Wikipedia, Wikidata, Hacker News, Nominatim or GitHub');
+    if (!out.length) throw new Error('No results from Wikipedia, Wikidata, Hacker News, Nominatim, GitHub, ROR, OpenAlex or W System');
     return out;
   }
 });

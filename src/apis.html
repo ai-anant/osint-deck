@@ -40,6 +40,7 @@
     <a href="#upstream">Upstream, not probed ({{UPSTREAM_COUNT}})</a>
     <a href="#upstream-sources">Technical sources ({{UPSTREAM_SOURCE_COUNT}})</a>
     <a href="#upstream-maltego">Maltego Hub apps ({{UPSTREAM_MALTEGO_COUNT}})</a>
+    <a href="#where">Catalogues mined</a>
   </nav>
 
   <section class="api-section" id="used">
@@ -64,7 +65,16 @@
     {{API_UPSTREAM_MALTEGO}}
   </section>
 
-  <p class="note" style="margin-top:22px">Raw data for this page lives in <code>data/apis.json</code> and the per-tool reconciliation in <code>data/sources.json</code>, next to <code>data/tools.json</code>. The <a href="tools.html">tool catalogue</a> explains which tool inspired each module.</p>
+  <section class="api-section" id="where">
+    <h2>Where the catalogue was picked from</h2>
+    <p class="small">The first two rounds harvested the fourteen surveyed tools. This round went to the larger public directories and API catalogues, filtered for OSINT relevance, deduplicated against the existing entries and probed the free no-key candidates. Entries added from a catalogue carry it in their <b>Listed by</b> line.</p>
+    {{CATALOGUE_TABLE}}
+    <h3 style="margin-top:16px">API directories worth searching</h3>
+    <p class="small">Collected from the API directories section of API-s-for-OSINT; these are where to look next when a provider is missing.</p>
+    {{DIRECTORY_LINKS}}
+  </section>
+
+  <p class="note" style="margin-top:22px">Raw data for this page lives in <code>data/apis.json</code>, the per-tool reconciliation in <code>data/sources.json</code> and the catalogue provenance in <code>data/catalogues.json</code>, next to <code>data/tools.json</code>. The <a href="tools.html">tool catalogue</a> explains which tool inspired each module.</p>
 </main>
 
 <footer>

@@ -1,0 +1,87 @@
+{
+ "surveyed_on": "2026-12-16",
+ "catalogues": [
+  {
+   "name": "public-apis",
+   "url": "https://github.com/public-apis/public-apis",
+   "kind": "catalogue",
+   "rows": 2798,
+   "what": "Community list of public APIs with Auth, HTTPS and CORS columns across 50+ categories. Security, Anti-Malware, Business, Email, Geocoding, Government, News, Phone, Social, Data Validation, Development and Open Data rows were filtered by OSINT keywords.",
+   "entries_added": 163
+  },
+  {
+   "name": "API-s-for-OSINT (cipher387)",
+   "url": "https://github.com/cipher387/API-s-for-OSINT",
+   "kind": "catalogue",
+   "rows": 277,
+   "what": "OSINT-specific API list across phone, address, business, DNS/IP, WHOIS, geolocation, email, archives, leaks, crypto, malware, social, search and more.",
+   "entries_added": 179
+  },
+  {
+   "name": "APIs.guru",
+   "url": "https://apis.guru/",
+   "kind": "catalogue",
+   "rows": 2529,
+   "what": "OpenAPI directory of 2,529 APIs; entries were filtered on OSINT keywords (WHOIS, DNS, IP intelligence, threat, CVE, email, archives) and cloud-vendor specs were excluded.",
+   "entries_added": 13
+  },
+  {
+   "name": "security-apis (jaegeral)",
+   "url": "https://github.com/jaegeral/security-apis",
+   "kind": "catalogue",
+   "rows": 129,
+   "what": "Curated list of public JSON APIs for security work.",
+   "entries_added": 73
+  },
+  {
+   "name": "awesome-osint (jivoi)",
+   "url": "https://github.com/jivoi/awesome-osint",
+   "kind": "tool list",
+   "rows": 0,
+   "what": "Large curated list of OSINT tools and resources; surveyed for API mentions, not a machine-readable API catalogue.",
+   "entries_added": 0
+  },
+  {
+   "name": "osint_stuff_tool_collection (cipher387)",
+   "url": "https://github.com/cipher387/osint_stuff_tool_collection",
+   "kind": "tool list",
+   "rows": 0,
+   "what": "Hundreds of OSINT tools; surveyed, mostly web tools rather than APIs.",
+   "entries_added": 0
+  }
+ ],
+ "directories": [
+  {
+   "name": "APIDOG ApiHub",
+   "url": "https://apidog.com/apihub/"
+  },
+  {
+   "name": "RapidAPI collections",
+   "url": "https://rapidapi.com/collections"
+  },
+  {
+   "name": "API Ninjas",
+   "url": "https://api-ninjas.com/api"
+  },
+  {
+   "name": "APIs Guru",
+   "url": "https://apis.guru/"
+  },
+  {
+   "name": "APIs List",
+   "url": "https://apislist.com/"
+  },
+  {
+   "name": "API Context Directory",
+   "url": "https://apicontext.com/api-directory/"
+  },
+  {
+   "name": "AnyAPI",
+   "url": "https://any-api.com/"
+  },
+  {
+   "name": "Public APIs GitHub repo",
+   "url": "https://github.com/public-apis/public-apis"
+  }
+ ]
+}

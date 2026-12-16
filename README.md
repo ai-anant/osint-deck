@@ -16,7 +16,7 @@ The site has no server. Every request goes from the tab to a public API, which i
 | Workspaces | recon-ng-style named workspaces saved in `localStorage`; switch, rename, delete, export |
 | Sources | Source matrix: every source named by the surveyed tools (702 rows across 14 tools), reconciled to the API catalogue |
 | Tools | Catalogue of the 14 tools surveyed: capabilities, data sources, what was adapted, what was left out |
-| APIs | Full rundown of all 370 APIs and sources: auth, CORS probe result, whether a shipped module uses it, and reasons for the rest |
+| APIs | Full rundown of all 825 APIs and sources: auth, CORS probe result, whether a shipped module uses it, and reasons for the rest |
 
 ### Modules
 
@@ -27,15 +27,16 @@ The site has no server. Every request goes from the tab to a public API, which i
 | `subdomains-brute` | domain | 96 common labels resolved over DoH | Google DoH, Cloudflare DoH |
 | `whois` | domain, IP | RDAP registration: registrar, events, statuses, nameservers, network range | RDAP.org |
 | `archive` | domain | Closest Wayback snapshot, plus manual CDX link | Wayback Availability |
-| `ip-intel` | IP | Geolocation, hostname, ASN and organisation | ipinfo.io |
+| `ip-intel` | IP | Geolocation, hostname, ASN, organisation, hosting and anonymity flags, RPKI prefix status | ipinfo.io, IPDatum, VPNDetection |
 | `asn` | IP, ASN | Origin AS, holder, prefix, BGP neighbour counts, registry whois | RIPEstat |
-| `exposure` | IP | Open ports, hostnames, tags, CPEs, CVEs | Shodan InternetDB |
+| `exposure` | IP | Open ports, hostnames, tags, CPEs, CVEs, EPSS scores and OSV detail for those CVEs | Shodan InternetDB, FIRST EPSS, OSV |
 | `exposure-shodan` | IP | Full host data (optional key) | Shodan Host API |
-| `email-validate` | email | Syntax, MX, A record, SPF, DMARC | Google DoH, Cloudflare DoH |
+| `email-validate` | email | Syntax, MX, A record, SPF, DMARC, disposable/role/free signals | Google DoH, Cloudflare DoH, Disify |
 | `email-github` | email | Public commits authored with the email, repos, GitHub accounts | GitHub REST |
 | `username-profiles` | username | Profiles on GitHub, GitLab, Keybase, Hacker News, npm, mastodon.social | GitHub, GitLab, Keybase, HN, npm, Mastodon |
 | `username-links` | username | 33 manual profile links, clearly marked as unchecked | none |
-| `org-intel` | org | Wikipedia, Wikidata, Hacker News, Nominatim, GitHub org/user | Wikipedia, Wikidata, HN Algolia, Nominatim, GitHub |
+| `org-intel` | org | Wikipedia, Wikidata, Hacker News, Nominatim, ROR, OpenAlex, W System company registry and sanctions screening, GitHub org/user | Wikipedia, Wikidata, HN Algolia, Nominatim, GitHub, ROR, OpenAlex, W System |
+| `domain-rank` | domain | Tranco top-1M rank history | Tranco list API |
 
 A full run chains the modules: DNS and CT findings feed the IP modules (up to four IPs), and an email pivots into its domain plus mail records. A selected run calls only the ticked modules against the target itself.
 
@@ -48,7 +49,8 @@ A static page cannot open TCP connections, read responses from origins that do n
 The catalogues are first-class data, not prose:
 
 - `data/sources.json` is the reconciliation record: 702 rows, one per tool and source, harvested from SpiderFoot's 216-row integration table, theHarvester's 69 discovery sources, the Amass 100-name source table, subfinder's 53 provider directories, the recon-ng marketplace (109 modules), the DataSploit module tree (39 modules), Sublist3r's 10 sources and the 99 Maltego Transform Hub apps, plus summary rows for the five tools that have no API list (Photon, Sherlock, Maigret, holehe, httpx) and Shodan. 602 rows map to a catalogue entry; 100 do not by design (41 internal analysis modules, 8 DNS techniques, 46 modules with no named external provider, 3 site-check tools, 1 crawler, 1 direct-probe tool).
-- `data/apis.json` has 370 entries, each with provider, endpoint, auth model, access tier, CORS result from the 2026-12-16 probe, status, the modules that use it and the tools that list it. 21 are used by shipped modules (20 key-free, 1 optional key), 349 are catalogued as not used: 26 probed and rejected, 323 upstream (234 technical sources from the surveyed tools plus 65 Maltego Transform Hub apps, and 24 older upstream entries). Every entry carries a `listed_by` field so the provenance is visible.
+- `data/apis.json` has 825 entries, each with provider, endpoint, auth model, access tier, CORS result from the 2026-12-16 probe, status, the modules that use it and the catalogues or tools that list it. 30 are used by shipped modules (29 key-free, 1 optional key), 795 are catalogued as not used: 44 probed and rejected, 751 upstream (686 technical sources and 65 Maltego Transform Hub apps). Every entry carries a `listed_by` field so the provenance is visible.
+- `data/catalogues.json` records the larger public catalogues and directories mined in the third round: public-apis (2,798 rows), API-s-for-OSINT (290 rows), APIs.guru (2,529 specs) and security-apis (129 rows), plus the eight API directories listed by API-s-for-OSINT. 455 entries were added from them (428 upstream and 27 probed; 9 of the probed entries are wired into modules).
 - `data/tools.json` has 14 tool entries with language, licence, stars as of 2026-12-16, strengths, data sources, what was adapted and what was left out.
 - `tools/build.py` validates the files on every build: status and CORS must agree, `used_in` must reference a real module id, every API id named by a module must exist in the catalogue, and every `api_id` in the source matrix must exist in the catalogue.
 
@@ -57,7 +59,7 @@ The rendered pages are `sources.html`, `tools.html` and `apis.html`, generated f
 ## Repository layout
 
 ```
-data/               catalogues (tools.json, apis.json, sources.json)
+data/               catalogues (tools.json, apis.json, sources.json, catalogues.json)
 notes/              research notes and the decision log
 src/index.html      app shell template
 src/tools.html      tool catalogue template
@@ -90,7 +92,8 @@ Branch publish: the built `dist/` directory is pushed to the `gh-pages` branch a
 2. Implement the module in `src/js/20-modules.js` and register it before the build.
 3. Reference the API id in the module's `apis` list.
 4. If the source came from a surveyed tool, make sure `data/sources.json` points at the new API id.
-5. Run `python3 tools/build.py`; validation catches uncatalogued API ids, broken source-matrix references or inconsistent statuses.
+5. When an entry comes from a public catalogue, add `listed_by` and record the catalogue in `data/catalogues.json`.
+6. Run `python3 tools/build.py`; validation catches uncatalogued API ids, broken source-matrix references or inconsistent statuses.
 
 ## Limits and responsible use
 

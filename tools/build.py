@@ -20,7 +20,7 @@ DATA = ROOT / "data"
 DIST = ROOT / "dist"
 BUILD = time.strftime("%Y-%m-%d")
 
-AUTH_LABEL = {"none": "none", "key": "key", "optional": "optional", "unknown": "not stated"}
+AUTH_LABEL = {"none": "none", "key": "key", "optional": "optional", "unknown": "not stated", "oauth": "oauth"}
 
 
 def esc(value):
@@ -252,6 +252,24 @@ def render_sources(sources, apis):
     return stats, "".join(anchors), "".join(sections)
 
 
+def render_catalogues(cat):
+    cats = cat.get("catalogues", [])
+    dirs = cat.get("directories", [])
+    head = "<tr><th>Catalogue / list</th><th>Kind</th><th>Rows parsed</th><th>Entries added</th><th>What was taken from it</th></tr>"
+    rows = []
+    for c in cats:
+        rows_disp = f"{c['rows']:,}" if c.get("rows") else "-"
+        rows.append(
+            "<tr>" +
+            '<td><b><a href="' + esc(c["url"]) + '" rel="noopener noreferrer">' + esc(c["name"]) + "</a></b></td>" +
+            "<td>" + esc(c["kind"]) + "</td><td>" + esc(rows_disp) + "</td>" +
+            "<td>" + esc(c["entries_added"]) + '</td><td class="notes">' + esc(c["what"]) + "</td></tr>"
+        )
+    table = '<div class="tablewrap"><table class="api-table"><thead>' + head + "</thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+    direct = "".join(f'<a href="{esc(d["url"])}" rel="noopener noreferrer">{esc(d["name"])}</a>' for d in dirs)
+    return table, f'<nav class="anchor-nav" aria-label="API directories">{direct}</nav>'
+
+
 def fill(template, replacements):
     out = template
     for key, value in replacements.items():
@@ -266,6 +284,7 @@ def main():
     tools = json.loads((DATA / "tools.json").read_text(encoding="utf-8"))
     apis = json.loads((DATA / "apis.json").read_text(encoding="utf-8"))
     sources = json.loads((DATA / "sources.json").read_text(encoding="utf-8"))
+    catalogues = json.loads((DATA / "catalogues.json").read_text(encoding="utf-8"))
     module_ids = module_ids_from_source()
     validate(tools, apis, module_ids, sources)
 
@@ -287,6 +306,7 @@ def main():
     tool_stats, tool_anchors, tool_cards = render_tools(tools, sources)
     api_stats, api_used, api_probed, api_upstream_src, api_upstream_hub, counts = render_apis(apis)
     src_stats, src_anchors, src_sections = render_sources(sources, apis)
+    cat_table, dir_links = render_catalogues(catalogues)
 
     index = fill((SRC / "index.html").read_text(encoding="utf-8"), {
         "CSS": f"css/{css_name}", "JS": f"js/{js_name}", "BUILD": BUILD,
@@ -299,6 +319,7 @@ def main():
         "CSS": f"css/{css_name}", "BUILD": BUILD, "API_STATS": api_stats,
         "API_USED": api_used, "API_PROBED": api_probed,
         "API_UPSTREAM_SOURCE": api_upstream_src, "API_UPSTREAM_MALTEGO": api_upstream_hub,
+        "CATALOGUE_TABLE": cat_table, "DIRECTORY_LINKS": dir_links,
         "USED_COUNT": str(counts["used"]), "PROBED_UNUSED_COUNT": str(counts["probed_unused"]),
         "UPSTREAM_COUNT": str(counts["upstream"]), "UPSTREAM_SOURCE_COUNT": str(counts["upstream_src"]),
         "UPSTREAM_MALTEGO_COUNT": str(counts["upstream_hub"]),
@@ -314,7 +335,7 @@ def main():
     (DIST / "sources.html").write_text(sources_page, encoding="utf-8")
     (DIST / ".nojekyll").write_text("", encoding="utf-8")
 
-    print(f"built dist/: {len(tools['entries'])} tools, {len(apis['entries'])} APIs, {len(sources['rows'])} source rows, {len(module_ids)} module ids")
+    print(f"built dist/: {len(tools['entries'])} tools, {len(apis['entries'])} APIs, {len(sources['rows'])} source rows, {len(catalogues.get('catalogues', []))} catalogues, {len(module_ids)} module ids")
     print(f"  css/{css_name} ({len(css):,} bytes)")
     print(f"  js/{js_name} ({len(js):,} bytes)")
     print("  index.html, tools.html, apis.html, sources.html, .nojekyll")
